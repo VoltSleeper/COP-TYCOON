@@ -1853,9 +1853,9 @@
 
     function parseMoneyFromText(value){
       const text=normalizeSimText(value);
-      const moneyUnit="trillion|trillions|tn|t|billion|billions|bn|b|milliard|milliards|md|million|millions|millón|millones|m|mil|thousand|thousands|k";
+      const moneyUnit="trillion|trillions|tn|t|billion|billions|bn|b|milliard|milliards|md|million|millions|millón|millones|miles|mil|m|thousand|thousands|k";
       const currency="[$€£¥]|\\b(?:usd|us dollars?|dollars?|eur|euros?|gbp|pounds?|jpy|yen)\\b";
-      const withUnit=new RegExp("(?:"+currency+"\\s*)?(\\d[\\d.,]*)\\s*("+moneyUnit+")(?:\\s*"+currency+")?","i");
+      const withUnit=new RegExp("(?:"+currency+"\\s*)?(\\d[\\d.,]*)\\s*("+moneyUnit+")(?![a-z])(?:\\s*"+currency+")?","i");
       const withCurrency=new RegExp("(?:"+currency+"\\s*)(\\d[\\d.,]*)(?:\\s*"+currency+")?","i");
       const unitMatch=text.match(withUnit);
       const currencyMatch=text.match(withCurrency);
