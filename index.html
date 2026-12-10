@@ -2464,9 +2464,29 @@
     let adminUnlocked = false;
     let adminSessionToken = null;
     let editingTransactionId = null;
+    let privateDonorById = Object.create(null);
 
     function normalizeHistoryRow(row){return transactionData({id:row.id,country:row.country||row.sender||"",sender:row.sender||"",receiver:row.receiver||"",amount:Number(row.amount||0),title:row.title||"",reason:row.reason||"",project:row.project||"",time:row.time||"—",reversed:!!row.reversed});}
-    function historyPayload(item){const data=transactionData(item);const encodedReason=(data.rose?"[rose=1] ":"")+(data.anonymous?"[anonymous=1] ":"")+(data.fund?"[fund="+data.fund+"] ":"")+(data.day?"[day="+data.day+"] ":"")+(data.reason||"");return {id:data.id,country:data.sender||data.country||"🌍",sender:data.sender||data.country||"",receiver:data.receiver||"",amount:Number(data.amount||0),title:data.title||buildTransactionTitle(data.sender,data.receiver,data.amount),reason:encodedReason,project:data.project||"",time:data.time||"—",reversed:!!data.reversed};}
+    function historyPayload(item){
+      const data=transactionData(item),publicSender=data.anonymous?"Anónimo":(data.sender||data.country||"");
+      const encodedReason=(data.rose?"[rose=1] ":"")+(data.anonymous?"[anonymous=1] ":"")+(data.fund?"[fund="+data.fund+"] ":"")+(data.day?"[day="+data.day+"] ":"")+(data.reason||"");
+      return {id:data.id,country:publicSender||"🌍",sender:publicSender,receiver:data.receiver||"",amount:Number(data.amount||0),title:buildTransactionTitle(publicSender,data.receiver,data.amount),reason:encodedReason,project:data.project||"",time:data.time||"—",reversed:!!data.reversed,privateSender:data.anonymous?(data.privateSender||data.sender||data.country||""):null,clearPrivateSender:!data.anonymous};
+    }
+    async function loadPrivateDonorIdentities(){
+      if(!adminUnlocked||!adminSessionToken)return;
+      try{
+        const result=await callAdminFunction("history_private_list");
+        privateDonorById=result.senders&&typeof result.senders==="object"?result.senders:Object.create(null);
+        transactions=transactions.map(item=>({...item,privateSender:privateDonorById[String(item.id)]||item.privateSender||null}));
+      }catch(error){console.warn("No se pudieron cargar las identidades privadas de donantes.",error);}
+    }
+    async function refreshDonatingCountryCount(){
+      try{
+        const {data,error}=await supabaseClient.functions.invoke("cop-admin",{body:{action:"public_donating_country_count"}});
+        if(error||!data?.ok)return;
+        const el=document.getElementById("today-countries-value");if(el)el.textContent=String(data.count??0);
+      }catch(error){console.warn("No se pudo actualizar el recuento de países donantes.",error);}
+    }
     function buildTransactionTitle(sender,receiver,amount){
       const a=findCountry(sender),sa=findStakeholder(sender),b=findCountry(receiver),stake=findStakeholder(receiver),lang=document.getElementById("language")?.value||"es";
       const an=a?(a[lang]||a.es):sa?(sa[lang]||sa.es):sender||({es:"Donante",en:"Donor",fr:"Donateur"}[lang]||"Donante");
@@ -2506,7 +2526,8 @@
         try{const saved=localStorage.getItem("copTycoonDemoHistory");transactions=saved?JSON.parse(saved):[...demoTransactions];}
         catch(localError){transactions=[...demoTransactions];}
       }
-      renderHistory();renderCountryRoster();renderStakeholderRoster();subscribeToHistory();
+      if(adminUnlocked)await loadPrivateDonorIdentities();
+      renderHistory();renderCountryRoster();renderStakeholderRoster();subscribeToHistory();refreshDonatingCountryCount();
     }
     function subscribeToHistory(){
       if(historyRealtimeChannel)return;
@@ -2549,7 +2570,8 @@ function renderHistory(){
       const all=transactions.map(transactionData).filter(item=>item&&item.sender!==undefined&&item.receiver!==undefined);
       const filtered=all.filter(item=>[item.sender,item.receiver,item.title,item.reason,item.project].join(" ").toLocaleLowerCase().includes(query));
       host.innerHTML=filtered.map((item,index)=>{
-        const sender=findCountry(item.sender),actualCountryName=(sender?(sender[lang]||sender.es):item.sender||item.country||localizedUi("anonymous",lang)),isPublicAnonymous=!!item.anonymous&&!adminUnlocked,countryName=isPublicAnonymous?localizedUi("anonymous",lang):actualCountryName,title=isPublicAnonymous?buildTransactionTitle(localizedUi("anonymous",lang),item.receiver,item.amount):buildTransactionTitle(item.sender,item.receiver,item.amount),reversed=item.reversed?'<span class="reversed-tag">'+t.reversed+"</span>":"";
+        const effectiveSender=item.anonymous&&adminUnlocked?(item.privateSender||privateDonorById[String(item.id)]||item.sender):item.sender;
+        const sender=findCountry(effectiveSender),actualCountryName=(sender?(sender[lang]||sender.es):effectiveSender||item.country||localizedUi("anonymous",lang)),isPublicAnonymous=!!item.anonymous&&!adminUnlocked,countryName=isPublicAnonymous?localizedUi("anonymous",lang):actualCountryName,title=isPublicAnonymous?buildTransactionTitle(localizedUi("anonymous",lang),item.receiver,item.amount):buildTransactionTitle(effectiveSender,item.receiver,item.amount),reversed=item.reversed?'<span class="reversed-tag">'+t.reversed+"</span>":"";
         const controls=adminUnlocked?'<div class="chat-admin-actions"><button type="button" onclick="editTransaction('+item.id+')">✏️ '+t.edit+'</button><button type="button" class="reverse-action" onclick="reverseTransaction('+item.id+')">'+(item.reversed?"↩ "+t.restore:"↶ "+t.reverse)+'</button><button type="button" class="delete-action" onclick="deleteTransaction('+item.id+')">🗑 '+t.delete+"</button></div>":"";
         return '<article class="chat-message '+(index%2?"is-right":"")+(item.reversed?" is-reversed":"")+'"><div class="chat-mascot"><div class="mascot-art" aria-hidden="true">'+(sender?.flag||"🌍")+'</div><div class="mascot-name">'+(isPublicAnonymous?'<span class="anonymous-name" aria-label="'+escapeHTML(localizedUi("anonymousDonor",lang))+'">'+escapeHTML(localizedUi("anonymous",lang))+'</span>':escapeHTML(countryName)+(item.anonymous&&adminUnlocked?' <span class="admin-anonymous-note">('+({es:"anónimo",en:"anonymous",fr:"anonyme"}[lang])+')</span>':""))+'</div></div><div class="chat-bubble"><span class="live">● '+(t.live||"LIVE")+'</span>'+reversed+'<h3 class="chat-title">'+escapeHTML(title)+'</h3>'+(item.reason?'<div class="chat-reason">'+t.reasonPrefix+" "+escapeHTML(localizeHistoryReason(item.reason,lang))+'</div>':"")+(item.project?'<div class="chat-project"><strong>'+(lang==="en"?"Project":lang==="fr"?"Projet":"Proyecto")+":</strong> "+escapeHTML(item.project)+'</div>':"")+'<div class="chat-meta">→ '+escapeHTML((findCountry(item.receiver)?.[lang]||findCountry(item.receiver)?.es||findStakeholder(item.receiver)?.[lang]||findStakeholder(item.receiver)?.es||item.receiver||"—"))+" · "+(item.amount?formatSimMoney(item.amount,lang):"—")+" · "+escapeHTML(item.time||"—")+(item.fund?'<span class="chat-gift" aria-label="'+(item.fund==="ngo"?(lang==="en"?"NGO donation":lang==="fr"?"Don à une ONG":"Donación a ONG"):(lang==="en"?"International donation":lang==="fr"?"Don international":"Donación internacional"))+'">'+(item.fund==="ngo"?"🪙":"💵")+'</span>':(item.rose?'<span class="chat-gift" aria-label="'+localizedUi("gift",lang)+'">🌹</span>':""))+'</div>'+controls+"</div></article>";
       }).join("")||'<p class="note">'+t.emptyHistory+"</p>";
@@ -2564,26 +2586,26 @@ function renderHistory(){
     function localCalendarDate(date=new Date()){return date.getFullYear()+"-"+String(date.getMonth()+1).padStart(2,"0")+"-"+String(date.getDate()).padStart(2,"0");}
     function renderDonationBalance(allItems){
       const lang=document.getElementById("language")?.value||"es";
-      const allValid=(allItems||transactions.map(transactionData)).filter(item=>!item.reversed&&item.amount>0);
+      const allValid=(allItems||transactions.map(transactionData)).filter(item=>!item.reversed&&item.amount>0).map(item=>({...item,displaySender:item.anonymous?(adminUnlocked?(item.privateSender||privateDonorById[String(item.id)]||item.sender):item.sender):item.sender}));
       const today=localCalendarDate();
       const todayItems=allValid.filter(item=>item.day===today);
       const items=allValid.filter(item=>item.fund);
       const totals={ngo:0,international:0},donors=new Map(),recipients=new Map(),projects=new Map();
       items.forEach(item=>{
         totals[item.fund]+=Number(item.amount)||0;
-        if(findCountry(item.sender))donors.set(item.sender,(donors.get(item.sender)||0)+Number(item.amount));
+        if(findCountry(item.displaySender))donors.set(item.displaySender,(donors.get(item.displaySender)||0)+Number(item.amount));
         if(item.fund==="international"&&findCountry(item.receiver))recipients.set(item.receiver,(recipients.get(item.receiver)||0)+Number(item.amount));
         const project=String(item.project||"").trim();if(project)projects.set(project,(projects.get(project)||0)+Number(item.amount));
       });
       const money=value=>new Intl.NumberFormat(lang==="en"?"en-US":lang==="fr"?"fr-FR":"es-ES",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value);
       const leader=map=>[...map.entries()].sort((a,b)=>b[1]-a[1])[0];
       const publicDonors=new Map(),anonymousDonorAmounts=new Map();
-      items.forEach(item=>{if(findCountry(item.sender)){if(!item.anonymous)publicDonors.set(item.sender,(publicDonors.get(item.sender)||0)+Number(item.amount));else anonymousDonorAmounts.set(item.sender,(anonymousDonorAmounts.get(item.sender)||0)+Number(item.amount));}});
+      items.forEach(item=>{if(findCountry(item.displaySender)){if(!item.anonymous)publicDonors.set(item.displaySender,(publicDonors.get(item.displaySender)||0)+Number(item.amount));else anonymousDonorAmounts.set(item.displaySender,(anonymousDonorAmounts.get(item.displaySender)||0)+Number(item.amount));}});
       // Admin sees the complete donor ranking, including anonymous donations; public ranking excludes them.
       const donor=leader(adminUnlocked?donors:publicDonors),recipient=leader(recipients),project=leader(projects);
       const totalDonated=totals.ngo+totals.international;
       const totalTransactions=items.length;
-      const donatingCountries=new Set(items.filter(item=>Number(item.amount)>0).map(item=>{const country=findCountry(item.sender);return country?.iso3||country?.es||null;}).filter(Boolean));
+      const donatingCountries=new Set(items.filter(item=>Number(item.amount)>0&&!item.anonymous).map(item=>{const country=findCountry(item.displaySender);return country?.iso3||country?.es||null;}).filter(Boolean));
       document.getElementById("ngo-donation-total").textContent=money(totals.ngo);
       document.getElementById("international-donation-total").textContent=money(totals.international);
       document.getElementById("top-donor-value").textContent=donor?(findCountry(donor[0])?.[lang]||donor[0])+(adminUnlocked&&anonymousDonorAmounts.has(donor[0])?" ("+({es:"incluye donaciones anónimas",en:"includes anonymous donations",fr:"inclut des dons anonymes"}[lang])+")":"")+" · "+money(donor[1]):"—";
@@ -2592,6 +2614,11 @@ function renderHistory(){
       document.getElementById("today-total-value").textContent=money(totalDonated);
       document.getElementById("today-transactions-value").textContent=String(totalTransactions);
       document.getElementById("today-countries-value").textContent=String(donatingCountries.size);
+      if(!adminUnlocked)refreshDonatingCountryCount();
+      else {
+        const adminCountries=new Set(items.map(item=>{const country=findCountry(item.displaySender);return country?.iso3||country?.es||null;}).filter(Boolean));
+        document.getElementById("today-countries-value").textContent=String(adminCountries.size);
+      }
       const labels={es:["🌍 Balance de donaciones","Donaciones a ONG","Donaciones internacionales","📊 Balance global","País que más ha donado","País que más ha recibido","Proyecto con más fondos","Total donado (ONG + internacionales)","Transacciones registradas","Países que han donado"],en:["🌍 Donation balance","NGO donations","International donations","📊 Global balance","Top donating country","Top recipient country","Top-funded project","Total donated (NGO + international)","Recorded transactions","Countries that donated"],fr:["🌍 Bilan des dons","Dons aux ONG","Dons internationaux","📊 Bilan mondial","Pays ayant le plus donné","Pays ayant reçu le plus","Projet le mieux financé","Total donné (ONG + international)","Transactions enregistrées","Pays donateurs"]}[lang]||[];
       ["donation-balance-title","ngo-donation-label","international-donation-label","donation-balance-toggle","top-donor-label","top-recipient-label","top-project-label","today-total-label","today-transactions-label","today-countries-label"].forEach((id,index)=>{document.getElementById(id).textContent=labels[index];});
     }
@@ -2644,6 +2671,7 @@ function renderHistory(){
         document.getElementById("admin-panel").hidden=false;
         document.getElementById("admin-toggle").textContent="🔓 "+(translations[document.getElementById("language").value]||translations.es).admin;
         startFailedReportsRefresh();
+        await loadPrivateDonorIdentities();
         renderHistory();
       }catch(error){
         passwordInput.value="";
@@ -2656,7 +2684,7 @@ function renderHistory(){
       try{if(adminSessionToken)await callAdminFunction("logout");}
       catch(error){console.warn("No se pudo cerrar la sesión remota; se cerrará localmente.",error);}
       if(failedReportsRefresh){clearInterval(failedReportsRefresh);failedReportsRefresh=null;}
-      adminSessionToken=null;adminUnlocked=false;
+      adminSessionToken=null;adminUnlocked=false;privateDonorById=Object.create(null);transactions=transactions.map(item=>({...item,privateSender:null}));
       document.getElementById("admin-panel").hidden=true;
       document.getElementById("admin-login-form").hidden=true;
       document.getElementById("admin-toggle").textContent="🔐 "+(translations[document.getElementById("language").value]||translations.es).admin;
@@ -2668,7 +2696,7 @@ function renderHistory(){
       const item=transactionData(transactions.find(entry=>entry.id===id)||{});
       if(!item)return;
       editingTransactionId=id;
-      document.getElementById("admin-country").value=item.sender||"";
+      document.getElementById("admin-country").value=item.anonymous?(item.privateSender||privateDonorById[String(item.id)]||""):item.sender||"";
       document.getElementById("admin-receiver").value=item.receiver||"";
       document.getElementById("admin-amount").value=item.amount||"";
       document.getElementById("admin-reason").value=item.reason||"";
@@ -2782,12 +2810,15 @@ function renderHistory(){
         if(editingTransactionId!==null){
           const existing=transactions.find(entry=>entry.id===editingTransactionId);if(!existing)return;
           const updated={...transactionData(existing),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,project,rose,anonymous,fund,day:existing.day||localCalendarDate(now),time:existing.time||now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:!!existing.reversed};
-          await callAdminFunction("update",{id:existing.id,patch:historyPayload(updated)});
+          const payload=historyPayload(updated),{privateSender,clearPrivateSender,...patch}=payload;
+          await callAdminFunction("update",{id:existing.id,patch,privateSender,clearPrivateSender});
           transactions=transactions.map(item=>item.id===existing.id?updated:item);
         }else{
           const newItem={id:Date.now(),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,project,rose,anonymous,fund,day:localCalendarDate(now),time:now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:false};
-          const saved=await callAdminFunction("insert",{record:historyPayload(newItem)});
+          const payload=historyPayload(newItem),{privateSender,...record}=payload;
+          const saved=await callAdminFunction("insert",{record,privateSender});
           newItem.id=saved.id;
+          if(privateSender){newItem.privateSender=privateSender;privateDonorById[String(saved.id)]=privateSender;}
           transactions.unshift(newItem);
         }
         cancelEdit();renderHistory();renderCountryRoster();
