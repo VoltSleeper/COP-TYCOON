@@ -2177,74 +2177,59 @@
       document.getElementById("simulation-result").innerHTML='<div class="sim-result-head"><div><div class="sim-route">'+route+'</div><div class="sim-action">'+actionSummary+(lastSimulation.implicitSelf?'</div><div class="sim-assumption-note">'+escapeHTML(s.implicitSelf):'')+'</div><div class="sim-precision-note">'+(lang==="fr"?"Plus votre proposition est précise, plus les résultats seront pertinents.":lang==="en"?"The more precise your proposal, the more meaningful the results.":"¡Cuanto más precisa sea tu propuesta, más útiles serán los resultados!")+'</div></div><div class="sim-result-actions"><button type="button" class="sim-clear-btn" data-sim-clear>✕ '+s.clearResult+'</button><div class="sim-time-selector" role="group" aria-label="Horizon"><button type="button" class="sim-time-btn '+(simHorizon===5?"active":"")+'" data-sim-horizon="5" aria-pressed="'+(simHorizon===5)+'">⏳ 5 '+s.years+'</button><button type="button" class="sim-time-btn '+(simHorizon===15?"active":"")+'" data-sim-horizon="15" aria-pressed="'+(simHorizon===15)+'">🔭 15 '+s.years+'</button></div></div></div><div class="simulation-result-grid">'+cards+'</div><div class="sim-wolf-line">'+escapeHTML(wolfLine(values,lang))+'</div>';
     }
     document.getElementById("simulation-result").addEventListener("click",event=>{const clear=event.target.closest("[data-sim-clear]");if(clear){lastSimulation=null;clearThinkRecover();document.getElementById("simulation-result").hidden=true;document.getElementById("simulation-result").innerHTML="";document.getElementById("transaction").focus();return;}const cancel=event.target.closest("[data-sim-cancel]");if(cancel){clearThinkRecover();document.getElementById("simulation-result").hidden=true;document.getElementById("simulation-result").innerHTML="";document.getElementById("wolf").textContent="🐺";document.getElementById("speech").textContent=(translations[document.getElementById("language").value]||translations.es).greeting;return;}const button=event.target.closest("[data-sim-horizon]");if(!button||!lastSimulation)return;simHorizon=Number(button.dataset.simHorizon)===15?15:5;renderSimulationResult();});
-    function recordUnrecognizedSimulation(text,reason){
+    async function recordUnrecognizedSimulation(text,reason){
       const phrase=String(text||"").trim();
       if(!phrase)return;
       const lang=document.getElementById("language")?.value||"es";
       const promptText={es:"El simulador no ha podido entender esta frase. ¿Quieres detectar un problema y enviarla al administrador para que pueda revisarla?",en:"The simulator could not understand this sentence. Would you like to report a problem and send it to the administrator for review?",fr:"Le simulateur n’a pas compris cette phrase. Voulez-vous signaler un problème et l’envoyer à l’administrateur ?"};
-      if(window.confirm(promptText[lang]||promptText.es)){
-        recordFailedDecision(phrase,reason);
-        const thankYou={es:"¡Gracias! Tu frase se ha enviado al registro de revisión. Vuelve a intentarlo en unos minutos.",en:"Thank you! Your sentence has been added to the review log. Please try again in a few minutes.",fr:"Merci ! Votre phrase a été ajoutée au registre de révision. Réessayez dans quelques minutes."};
+      if(!window.confirm(promptText[lang]||promptText.es))return;
+      try{
+        const {data,error}=await supabaseClient.functions.invoke("cop-admin",{body:{action:"report_submit",phrase:phrase.slice(0,500),reason:String(reason||"unresolved").slice(0,160)}});
+        if(error||!data?.ok)throw error||new Error(data?.error||"Report failed");
+        const thankYou={es:"¡Gracias! El administrador ha recibido el aviso. Vuelve a intentarlo en unos minutos.",en:"Thank you! The administrator has received your report. Please try again in a few minutes.",fr:"Merci ! L’administrateur a bien reçu votre signalement. Réessayez dans quelques minutes."};
         window.alert(thankYou[lang]||thankYou.es);
-        renderFailedDecisions();
+      }catch(error){
+        console.warn("No se pudo enviar el informe del simulador.",error);
+        const failed={es:"No se pudo enviar el aviso. Comprueba tu conexión e inténtalo de nuevo.",en:"The report could not be sent. Check your connection and try again.",fr:"Le signalement n’a pas pu être envoyé. Vérifiez votre connexion et réessayez."};
+        window.alert(failed[lang]||failed.es);
       }
+    }
+    async function loadFailedDecisions(){
+      if(!adminUnlocked||!adminSessionToken)return [];
       try{
-        const key="copTycoonUnrecognizedInputs";
-        const entries=JSON.parse(localStorage.getItem(key)||"[]");
-        const normalized=normalizeSimText(phrase).slice(0,300);
-        if(!normalized)return;
-        const existing=entries.find(item=>item.normalized===normalized);
-        if(existing){existing.count=(existing.count||1)+1;existing.lastSeen=new Date().toISOString();existing.reason=reason;}
-        else entries.push({phrase:phrase.slice(0,300),normalized,reason,count:1,firstSeen:new Date().toISOString(),lastSeen:new Date().toISOString()});
-        localStorage.setItem(key,JSON.stringify(entries.slice(-100)));
-      }catch(error){console.warn("Could not save simulator feedback locally.",error);}
+        const data=await callAdminFunction("reports_list");
+        return Array.isArray(data.reports)?data.reports:[];
+      }catch(error){console.warn("No se pudieron cargar los informes compartidos.",error);return [];}
     }
-    function recordFailedDecision(text,reason){
-      const phrase=String(text||"").trim().slice(0,500);
-      if(!phrase)return;
-      try{
-        const key="copTycoonFailedDecisions",items=JSON.parse(localStorage.getItem(key)||"[]");
-        const normalized=normalizeSimText(phrase).slice(0,500);
-        if(!normalized)return;
-        const existing=items.find(item=>item.normalized===normalized&&!item.reviewed);
-        const now=new Date().toISOString();
-        if(existing){existing.count=(existing.count||1)+1;existing.lastSeen=now;existing.reason=reason||existing.reason;}
-        else items.push({id:now+"-"+Math.random().toString(36).slice(2,8),phrase,normalized,reason:reason||"unresolved",count:1,firstSeen:now,lastSeen:now,reviewed:false});
-        localStorage.setItem(key,JSON.stringify(items.slice(-100)));
-      }catch(error){console.warn("Could not save failed simulator decision locally.",error);}
-    }
-    function getFailedDecisions(){
-      try{return JSON.parse(localStorage.getItem("copTycoonFailedDecisions")||"[]").filter(item=>!item.reviewed);}
-      catch(error){console.warn("Could not read local simulator diagnostics.",error);return [];}
-    }
-    function renderFailedDecisions(){
+    async function renderFailedDecisions(){
       const box=document.getElementById("admin-failed-decisions");
-      if(!box)return;
-      const items=getFailedDecisions();
+      if(!box||!adminUnlocked)return;
+      const items=await loadFailedDecisions();
       const count=items.length;
       box.hidden=count===0;
       if(!count){box.innerHTML="";return;}
       const lang=document.getElementById("language").value;
       const copy={
-        es:{title:"⚠ Errores pendientes de revisar",intro:"El simulador no pudo interpretar estas frases. Puedes copiarlas y traerlas aquí para corregir el parser.",seen:"Veces",first:"Primera vez",last:"Última vez",review:"Marcar como revisado"},
-        en:{title:"⚠ Failed decisions to review",intro:"The simulator could not interpret these phrases. You can copy them and bring them here to improve the parser.",seen:"Times",first:"First seen",last:"Last seen",review:"Mark as reviewed"},
-        fr:{title:"⚠ Décisions échouées à examiner",intro:"Le simulateur n’a pas pu interpréter ces phrases. Vous pouvez les copier et nous les transmettre pour améliorer l’analyse.",seen:"Occurrences",first:"Première fois",last:"Dernière fois",review:"Marquer comme examiné"}
-      }[lang]||{
-        title:"⚠ Errores pendientes de revisar",intro:"El simulador no pudo interpretar estas frases. Puedes copiarlas y traerlas aquí para corregir el parser.",seen:"Veces",first:"Primera vez",last:"Última vez",review:"Marcar como revisado"
-      };
+        es:{title:"⚠ Errores pendientes de revisar",intro:"Informes enviados por participantes. Se actualizan automáticamente.",seen:"Recibido",review:"Marcar como revisado"},
+        en:{title:"⚠ Simulator issues to review",intro:"Reports submitted by participants. This list refreshes automatically.",seen:"Received",review:"Mark as reviewed"},
+        fr:{title:"⚠ Problèmes du simulateur à examiner",intro:"Signalements envoyés par les participants. Cette liste s’actualise automatiquement.",seen:"Reçu",review:"Marquer comme traité"}
+      }[lang];
       const formatDate=value=>{const date=new Date(value);return Number.isNaN(date.getTime())?"—":date.toLocaleString(lang==="en"?"en-GB":lang==="fr"?"fr-FR":"es-ES");};
-      box.innerHTML='<div class="admin-failed-head"><strong>'+copy.title+' ('+count+')</strong><p>'+copy.intro+'</p></div><ul class="admin-failed-list">'+items.map(item=>'<li class="admin-failed-item"><div class="admin-failed-phrase">'+escapeHTML(item.phrase)+'</div><small>'+copy.seen+': '+Number(item.count||1)+' · '+copy.first+': '+escapeHTML(formatDate(item.firstSeen))+' · '+copy.last+': '+escapeHTML(formatDate(item.lastSeen))+' · '+escapeHTML(item.reason||"unresolved")+'</small><button type="button" class="back" data-failed-reviewed="'+escapeHTML(item.id)+'">'+copy.review+'</button></li>').join("")+'</ul>';
+      box.innerHTML='<div class="admin-failed-head"><strong>'+copy.title+' ('+count+')</strong><p>'+copy.intro+'</p></div><ul class="admin-failed-list">'+items.map(item=>'<li class="admin-failed-item"><div class="admin-failed-phrase">'+escapeHTML(item.phrase)+'</div><small>'+copy.seen+': '+escapeHTML(formatDate(item.created_at))+' · '+escapeHTML(item.reason||"unresolved")+'</small><button type="button" class="back" data-failed-reviewed="'+escapeHTML(item.id)+'">'+copy.review+'</button></li>').join("")+'</ul>';
     }
-    document.getElementById("admin-failed-decisions")?.addEventListener("click",event=>{
+    document.getElementById("admin-failed-decisions")?.addEventListener("click",async event=>{
       const button=event.target.closest("[data-failed-reviewed]");
-      if(!button)return;
-      try{
-        const key="copTycoonFailedDecisions",items=JSON.parse(localStorage.getItem(key)||"[]");
-        const item=items.find(entry=>entry.id===button.dataset.failedReviewed);
-        if(item){item.reviewed=true;item.reviewedAt=new Date().toISOString();localStorage.setItem(key,JSON.stringify(items));}
-      }catch(error){console.warn("Could not update local simulator diagnostics.",error);}
-      renderFailedDecisions();
+      if(!button||!adminUnlocked)return;
+      button.disabled=true;
+      try{await callAdminFunction("report_review",{id:button.dataset.failedReviewed});await renderFailedDecisions();}
+      catch(error){button.disabled=false;console.warn("No se pudo marcar el informe como revisado.",error);}
     });
+    let failedReportsRefresh=null;
+    function startFailedReportsRefresh(){
+      if(failedReportsRefresh)clearInterval(failedReportsRefresh);
+      renderFailedDecisions();
+      failedReportsRefresh=setInterval(()=>{if(adminUnlocked)renderFailedDecisions();else{clearInterval(failedReportsRefresh);failedReportsRefresh=null;}},8000);
+    }
     // Local feedback samples are retained only in this browser for development.
     // There is deliberately no player-facing export control.
     let pendingThinkRecover=null;
@@ -2652,7 +2637,7 @@ function renderHistory(){
         form.hidden=true;
         document.getElementById("admin-panel").hidden=false;
         document.getElementById("admin-toggle").textContent="🔓 "+(translations[document.getElementById("language").value]||translations.es).admin;
-        renderFailedDecisions();
+        startFailedReportsRefresh();
         renderHistory();
       }catch(error){
         passwordInput.value="";
@@ -2664,6 +2649,7 @@ function renderHistory(){
     async function logoutAdmin() {
       try{if(adminSessionToken)await callAdminFunction("logout");}
       catch(error){console.warn("No se pudo cerrar la sesión remota; se cerrará localmente.",error);}
+      if(failedReportsRefresh){clearInterval(failedReportsRefresh);failedReportsRefresh=null;}
       adminSessionToken=null;adminUnlocked=false;
       document.getElementById("admin-panel").hidden=true;
       document.getElementById("admin-login-form").hidden=true;
