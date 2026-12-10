@@ -1244,7 +1244,7 @@
       <div class="donation-details" id="donation-details" hidden><div class="donation-detail-grid">
         <div class="donation-detail"><span id="top-donor-label">País que más ha donado</span><strong id="top-donor-value">—</strong></div>
         <div class="donation-detail"><span id="top-recipient-label">País que más ha recibido</span><strong id="top-recipient-value">—</strong></div>
-        <div class="donation-detail"><span id="top-project-label">Proyecto con más fondos</span><strong id="top-project-value">—</strong></div><div class="donation-detail"><span id="today-total-label">Total donado hoy (todos los mensajes)</span><strong id="today-total-value">$0</strong></div>
+        <div class="donation-detail"><span id="top-project-label">Proyecto con más fondos</span><strong id="top-project-value">—</strong></div><div class="donation-detail"><span id="today-total-label">Total donado (ONG + internacionales)</span><strong id="today-total-value">$0</strong></div><div class="donation-detail"><span id="today-transactions-label">Transacciones de hoy</span><strong id="today-transactions-value">0</strong></div><div class="donation-detail"><span id="today-countries-label">Países que han donado hoy</span><strong id="today-countries-value">0</strong></div>
       </div></div></section>
     </section>
   </main>
@@ -2567,15 +2567,15 @@ function renderHistory(){
       const money=value=>new Intl.NumberFormat(lang==="en"?"en-US":lang==="fr"?"fr-FR":"es-ES",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value);
       const leader=map=>[...map.entries()].sort((a,b)=>b[1]-a[1])[0];
       const donor=leader(donors),recipient=leader(recipients),project=leader(projects);
-      const dailyTotal=todayItems.reduce((sum,item)=>sum+Number(item.amount||0),0);
+      const totalDonated=totals.ngo+totals.international;\n      const dailyTransactions=todayItems.length;\n      const dailyDonorCountries=new Set(todayItems.map(item=>findCountry(item.sender)?.iso3||findCountry(item.sender)?.es).filter(Boolean));
       document.getElementById("ngo-donation-total").textContent=money(totals.ngo);
       document.getElementById("international-donation-total").textContent=money(totals.international);
       document.getElementById("top-donor-value").textContent=donor?(findCountry(donor[0])?.[lang]||donor[0])+" · "+money(donor[1]):"—";
       document.getElementById("top-recipient-value").textContent=recipient?(findCountry(recipient[0])?.[lang]||recipient[0])+" · "+money(recipient[1]):"—";
       document.getElementById("top-project-value").textContent=project?project[0]+" · "+money(project[1]):"—";
-      document.getElementById("today-total-value").textContent=money(dailyTotal);
-      const labels={es:["🌍 Balance de donaciones","Donaciones a ONG","Donaciones internacionales","📊 Balance global","País que más ha donado","País que más ha recibido","Proyecto con más fondos","Total donado hoy (todos los mensajes)"],en:["🌍 Donation balance","NGO donations","International donations","📊 Global balance","Top donating country","Top recipient country","Top-funded project","Total donated today (all messages)"],fr:["🌍 Bilan des dons","Dons aux ONG","Dons internationaux","📊 Bilan mondial","Pays ayant le plus donné","Pays ayant reçu le plus","Projet le mieux financé","Total donné aujourd’hui (tous les messages)"]}[lang]||[];
-      ["donation-balance-title","ngo-donation-label","international-donation-label","donation-balance-toggle","top-donor-label","top-recipient-label","top-project-label","today-total-label"].forEach((id,index)=>{document.getElementById(id).textContent=labels[index];});
+      document.getElementById("today-total-value").textContent=money(totalDonated);\n      document.getElementById("today-transactions-value").textContent=String(dailyTransactions);\n      document.getElementById("today-countries-value").textContent=String(dailyDonorCountries.size);
+      const labels={es:["🌍 Balance de donaciones","Donaciones a ONG","Donaciones internacionales","📊 Balance global","País que más ha donado","País que más ha recibido","Proyecto con más fondos","Total donado (ONG + internacionales)","Transacciones de hoy","Países que han donado hoy"],en:["🌍 Donation balance","NGO donations","International donations","📊 Global balance","Top donating country","Top recipient country","Top-funded project","Total donated (NGO + international)","Transactions today","Countries that donated today"],fr:["🌍 Bilan des dons","Dons aux ONG","Dons internationaux","📊 Bilan mondial","Pays ayant le plus donné","Pays ayant reçu le plus","Projet le mieux financé","Total donné (ONG + international)","Transactions du jour","Pays ayant donné aujourd’hui"]}[lang]||[];
+      ["donation-balance-title","ngo-donation-label","international-donation-label","donation-balance-toggle","top-donor-label","top-recipient-label","top-project-label","today-total-label","today-transactions-label","today-countries-label"].forEach((id,index)=>{document.getElementById(id).textContent=labels[index];});
     }
     document.getElementById("donation-balance-toggle").addEventListener("click",()=>{
       const details=document.getElementById("donation-details"),button=document.getElementById("donation-balance-toggle");
