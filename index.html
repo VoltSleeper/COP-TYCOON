@@ -181,10 +181,11 @@
       opacity: .8;
     }
 
-    .stakeholder-animation-slot {
+    .stakeholder-animation-slot,
+    .simulator-animation-slot {
       position: relative;
-      height: 205px;
-      min-height: 205px;
+      height: 245px;
+      min-height: 245px;
       overflow: hidden;
       padding: 0;
     }
@@ -197,7 +198,7 @@
       height: 100%;
       max-width: none;
       max-height: none;
-      object-fit: fill;
+      object-fit: contain;
       object-position: center;
       image-rendering: auto;
       pointer-events: none;
@@ -1161,7 +1162,7 @@
         </button>
 
         <button class="card" onclick="openSection('simulator')">
-          <div class="animation-slot" aria-label="Espacio reservado para animación"><span class="animation-placeholder">Animación</span></div>
+          <div class="animation-slot simulator-animation-slot" aria-label="Animación del simulador"><img id="simulator-mascot-animation" class="stakeholder-mascot-image" src="assets/animations/simulator/IMG_4584.png" alt="Animación del simulador" draggable="false"></div>
           <h2 id="sim-title">Gran simulador</h2>
           <p id="sim-desc">Prueba una transacción y explora sus posibles efectos.</p>
         </button>
@@ -2852,15 +2853,10 @@ function renderHistory(){
       }
     });
 
-    // Stakeholders mascot: three-frame ping-pong animation at 2 frames per second.
-    (function initStakeholderMascotAnimation(){
-      const image=document.getElementById("stakeholder-mascot-animation");
+    // Shared three-frame ping-pong animations: 2 frames per second.
+    function initPingPongAnimation(imageId, frames){
+      const image=document.getElementById(imageId);
       if(!image)return;
-      const frames=[
-        "assets/animations/stakeholders/IMG_4581.png",
-        "assets/animations/stakeholders/IMG_4582.png",
-        "assets/animations/stakeholders/IMG_4583.png"
-      ];
       frames.forEach(src=>{const preload=new Image();preload.src=src;});
       let frameIndex=0;
       let direction=1;
@@ -2870,7 +2866,17 @@ function renderHistory(){
         else if(frameIndex<=0){frameIndex=0;direction=1;}
         image.src=frames[frameIndex];
       },500);
-    })();
+    }
+    initPingPongAnimation("stakeholder-mascot-animation",[
+      "assets/animations/stakeholders/IMG_4581.png",
+      "assets/animations/stakeholders/IMG_4582.png",
+      "assets/animations/stakeholders/IMG_4583.png"
+    ]);
+    initPingPongAnimation("simulator-mascot-animation",[
+      "assets/animations/simulator/IMG_4584.png",
+      "assets/animations/simulator/IMG_4585.png",
+      "assets/animations/simulator/IMG_4586.png"
+    ]);
 
     renderCountryRoster();
     renderHistory();
