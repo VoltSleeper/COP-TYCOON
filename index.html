@@ -2568,7 +2568,7 @@
 function renderHistory(){
       const host=document.getElementById("history-chat"),lang=document.getElementById("language").value,t=translations[lang]||translations.es,query=(document.getElementById("history-search")?.value||"").trim().toLocaleLowerCase();
       const all=transactions.map(transactionData).filter(item=>item&&item.sender!==undefined&&item.receiver!==undefined);
-      const filtered=all.filter(item=>[item.sender,item.receiver,item.title,item.reason,item.project].join(" ").toLocaleLowerCase().includes(query));
+      const filtered=all.filter(item=>[item.anonymous&&adminUnlocked?(item.privateSender||privateDonorById[String(item.id)]||item.sender):item.sender,item.receiver,item.title,item.reason,item.project].join(" ").toLocaleLowerCase().includes(query));
       host.innerHTML=filtered.map((item,index)=>{
         const effectiveSender=item.anonymous&&adminUnlocked?(item.privateSender||privateDonorById[String(item.id)]||item.sender):item.sender;
         const sender=findCountry(effectiveSender),actualCountryName=(sender?(sender[lang]||sender.es):effectiveSender||item.country||localizedUi("anonymous",lang)),isPublicAnonymous=!!item.anonymous&&!adminUnlocked,countryName=isPublicAnonymous?localizedUi("anonymous",lang):actualCountryName,title=isPublicAnonymous?buildTransactionTitle(localizedUi("anonymous",lang),item.receiver,item.amount):buildTransactionTitle(effectiveSender,item.receiver,item.amount),reversed=item.reversed?'<span class="reversed-tag">'+t.reversed+"</span>":"";
@@ -2577,7 +2577,7 @@ function renderHistory(){
       }).join("")||'<p class="note">'+t.emptyHistory+"</p>";
       const demoIds=new Set(demoTransactions.map(item=>String(transactionData(item).id)));
       const realItems=all.filter(item=>!demoIds.has(String(item.id)));
-      const realFiltered=realItems.filter(item=>[item.sender,item.receiver,item.title,item.reason,item.project].join(" ").toLocaleLowerCase().includes(query));
+      const realFiltered=realItems.filter(item=>[item.anonymous&&adminUnlocked?(item.privateSender||privateDonorById[String(item.id)]||item.sender):item.sender,item.receiver,item.title,item.reason,item.project].join(" ").toLocaleLowerCase().includes(query));
       const count=document.getElementById("history-count");
       if(count)count.textContent=realFiltered.length+" / "+realItems.length;
       renderDonationBalance(all);
