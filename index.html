@@ -1204,7 +1204,7 @@
       </div>
       <form class="admin-login-form" id="admin-login-form" hidden>
         <label class="sr-only" for="admin-password">Contraseña de administrador</label>
-        <input id="admin-password" type="text" required maxlength="256" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Escribe la contraseña de administrador">
+        <input id="admin-password" type="password" required maxlength="256" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Escribe la contraseña de administrador">
         <button class="primary" id="admin-login-submit" type="submit">Entrar</button>
         <p class="admin-login-error" id="admin-login-error" role="alert" hidden></p>
       </form>
@@ -1584,6 +1584,8 @@
     });
 
     const stakeholderRoster = [
+      {room:0,es:"Presidencia",en:"Presidency",fr:"Présidence",aliases:["Presidencia","Presidentes","Presidents","Presidency","Présidence"],people:{es:"Carlos y Leine",en:"Carlos and Leine",fr:"Carlos et Leine"},icon:"🏛️"},
+
       {room:0,es:"Transactions and Donations Booth (WWF)",en:"Transactions and Donations Booth (WWF)",fr:"Bureau des transactions et dons (WWF)",aliases:["DTB","WWF","Transactions and Donations Booth (WWF)"],people:{es:"Nuria",en:"Nuria",fr:"Nuria"},icon:"🤝"},
       {room:0,es:"Periodistas",en:"Journalists",fr:"Journalistes",aliases:["Periodistas","Journalists","Journalistes"],people:{es:"Aurora, Romy, Salima, Thomas, Imili, Pablo V.",en:"Aurora, Romy, Salima, Thomas, Imili, Pablo V.",fr:"Aurora, Romy, Salima, Thomas, Imili, Pablo V."},icon:"📰"},
       {room:0,es:"Seguridad y organización",en:"Security and organization",fr:"Sécurité et organisation",aliases:["Seguridad","Security and organization","Sécurité et organisation"],people:{es:"Lucas M, Maé, Salam, Akram",en:"Lucas M, Maé, Salam, Akram",fr:"Lucas M, Maé, Salam, Akram"},icon:"🛡️"},
