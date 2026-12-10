@@ -1826,7 +1826,7 @@
         .replace(/\b(?:de|del|d|of)\b/g," ")
         .replace(/\s+/g," ")
         .trim();
-      const match=source.match(/^(\d[\d.,]*)\s*(trillion|trillions|tn|t|billion|billions|bn|b|milliard|milliards|md|million|millions|millón|millones|m|mil|miles|thousand|thousands|k)?$/i);
+      const match=source.match(/^(\d[\d.,]*)\s*(trillion|trillions|tn|t|billion|billions|bn|b|milliard|milliards|md|million|millions|millón|millones|miles|mil|m|thousand|thousands|k)?$/i);
       if(!match)return NaN;
       const n=parseNumericToken(match[1]);
       if(!Number.isFinite(n))return NaN;
@@ -1845,7 +1845,7 @@
 
     function parseMoneyMentions(value){
       const text=normalizeSimText(value);
-      const units="trillion|trillions|tn|t|billion|billions|bn|b|milliard|milliards|md|million|millions|millón|millones|m|mil|miles|thousand|thousands|k";
+      const units="trillion|trillions|tn|t|billion|billions|bn|b|milliard|milliards|md|million|millions|millón|millones|miles|mil|m|thousand|thousands|k";
       const currencies="usd|us dollars?|dollars?|eur|euros?|gbp|pounds?|jpy|yen";
       const pattern=new RegExp("(?:[$€£¥]\\s*\\d[\\d.,]*(?:\\s*(?:"+units+"))?(?:\\s*[$€£¥])?|\\d[\\d.,]*\\s*(?:"+units+"|"+currencies+")(?:\\s*[$€£¥])?)","gi");
       return [...text.matchAll(pattern)].map(match=>parseMoney(match[0])).filter(Number.isFinite);
