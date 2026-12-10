@@ -182,7 +182,8 @@
     }
 
     .stakeholder-animation-slot,
-    .simulator-animation-slot {
+    .simulator-animation-slot,
+    .history-animation-slot {
       position: relative;
       height: 240px;
       min-height: 240px;
@@ -1175,7 +1176,7 @@
         </button>
 
         <button class="card" onclick="openSection('history')">
-          <div class="animation-slot" aria-label="Espacio reservado para animación"><span class="animation-placeholder">Animación</span></div>
+          <div class="animation-slot history-animation-slot" aria-label="Animación del historial"><img id="history-mascot-animation" class="stakeholder-mascot-image" src="/COP-TYCOON/assets/animations/history/IMG_4588.png" alt="Animación del historial" draggable="false"></div>
           <h2 id="history-title">Historial</h2>
           <p id="history-desc">Revisa el registro de transacciones oficiales.</p>
         </button>
@@ -2874,6 +2875,17 @@ function renderHistory(){
         image.src=frames[frameIndex];
       },500);
     }
+    // History animation: continuous forward loop at 2 frames per second.
+    function initLoopAnimation(imageId, frames){
+      const image=document.getElementById(imageId);
+      if(!image||!frames.length)return;
+      frames.forEach(src=>{const preload=new Image();preload.src=src;});
+      let frameIndex=0;
+      window.setInterval(()=>{
+        frameIndex=(frameIndex+1)%frames.length;
+        image.src=frames[frameIndex];
+      },500);
+    }
     initPingPongAnimation("stakeholder-mascot-animation",[
       "/COP-TYCOON/assets/animations/stakeholders/IMG_4581.png",
       "/COP-TYCOON/assets/animations/stakeholders/IMG_4587.png",
@@ -2883,6 +2895,12 @@ function renderHistory(){
       "assets/animations/simulator/IMG_4584.png",
       "assets/animations/simulator/IMG_4585.png",
       "assets/animations/simulator/IMG_4586.png"
+    ]);
+    initLoopAnimation("history-mascot-animation",[
+      "/COP-TYCOON/assets/animations/history/IMG_4588.png",
+      "/COP-TYCOON/assets/animations/history/IMG_4589.png",
+      "/COP-TYCOON/assets/animations/history/IMG_4590.png",
+      "/COP-TYCOON/assets/animations/history/IMG_4591.png"
     ]);
 
     renderCountryRoster();
