@@ -1,0 +1,1 @@
+History animation frames (IMG_4588.png, IMG_4589.png, IMG_4590.png) go in this folder.
