@@ -1103,7 +1103,6 @@
     .sim-confused-wolf{font-size:2.2rem;margin-bottom:8px;animation:simThink 3.8s ease-in-out infinite alternate}
     .sim-diagnostics{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
     /* Keep developer-only local diagnostics out of the normal player interface. */
-    .sim-diagnostics{display:none!important}
     .sim-diagnostics .note,.sim-diagnostics small{font-size:.75rem;color:var(--muted);line-height:1.45}
     .sim-diagnostics small{flex-basis:100%}
     .sim-diagnostics button:disabled{opacity:.45;cursor:not-allowed}
@@ -2170,6 +2169,14 @@
     function recordUnrecognizedSimulation(text,reason){
       const phrase=String(text||"").trim();
       if(!phrase)return;
+      const lang=document.getElementById("language")?.value||"es";
+      const promptText={es:"El simulador no ha podido entender esta frase. ¿Quieres detectar un problema y enviarla al administrador para que pueda revisarla?",en:"The simulator could not understand this sentence. Would you like to report a problem and send it to the administrator for review?",fr:"Le simulateur n’a pas compris cette phrase. Voulez-vous signaler un problème et l’envoyer à l’administrateur ?"};
+      if(window.confirm(promptText[lang]||promptText.es)){
+        recordFailedDecision(phrase,reason);
+        const thankYou={es:"¡Gracias! Tu frase se ha enviado al registro de revisión. Vuelve a intentarlo en unos minutos.",en:"Thank you! Your sentence has been added to the review log. Please try again in a few minutes.",fr:"Merci ! Votre phrase a été ajoutée au registre de révision. Réessayez dans quelques minutes."};
+        window.alert(thankYou[lang]||thankYou.es);
+        renderFailedDecisions();
+      }
       try{
         const key="copTycoonUnrecognizedInputs";
         const entries=JSON.parse(localStorage.getItem(key)||"[]");
@@ -2545,8 +2552,11 @@ function renderHistory(){
         const controls=adminUnlocked?'<div class="chat-admin-actions"><button type="button" onclick="editTransaction('+item.id+')">✏️ '+t.edit+'</button><button type="button" class="reverse-action" onclick="reverseTransaction('+item.id+')">'+(item.reversed?"↩ "+t.restore:"↶ "+t.reverse)+'</button><button type="button" class="delete-action" onclick="deleteTransaction('+item.id+')">🗑 '+t.delete+"</button></div>":"";
         return '<article class="chat-message '+(index%2?"is-right":"")+(item.reversed?" is-reversed":"")+'"><div class="chat-mascot"><div class="mascot-art" aria-hidden="true">'+(sender?.flag||"🌍")+'</div><div class="mascot-name">'+(item.anonymous&&!adminUnlocked?'<span class="anonymous-name" aria-label="'+localizedUi("anonymousDonor",lang)+'">+localizedUi("anonymous",lang)</span>':escapeHTML(countryName))+'</div></div><div class="chat-bubble"><span class="live">● '+(t.live||"LIVE")+'</span>'+reversed+'<h3 class="chat-title">'+escapeHTML(title)+'</h3><div class="chat-reason">'+t.reasonPrefix+" "+escapeHTML(localizeHistoryReason(item.reason,lang))+'</div>'+'<div class="chat-meta">→ '+escapeHTML((findCountry(item.receiver)?.[lang]||findCountry(item.receiver)?.es||findStakeholder(item.receiver)?.[lang]||findStakeholder(item.receiver)?.es||item.receiver||"—"))+" · "+(item.amount?formatSimMoney(item.amount,lang):"—")+" · "+escapeHTML(item.time||"—")+(item.fund?'<span class="chat-gift" aria-label="'+(item.fund==="ngo"?(lang==="en"?"NGO donation":lang==="fr"?"Don à une ONG":"Donación a ONG"):(lang==="en"?"International donation":lang==="fr"?"Don international":"Donación internacional"))+'">'+(item.fund==="ngo"?"🪙":"💵")+'</span>':(item.rose?'<span class="chat-gift" aria-label="'+localizedUi("gift",lang)+'">🌹</span>':""))+'</div>'+controls+"</div></article>";
       }).join("")||'<p class="note">'+t.emptyHistory+"</p>";
+      const demoIds=new Set(demoTransactions.map(item=>String(transactionData(item).id)));
+      const realItems=all.filter(item=>!demoIds.has(String(item.id)));
+      const realFiltered=realItems.filter(item=>[item.sender,item.receiver,item.title,item.reason].join(" ").toLocaleLowerCase().includes(query));
       const count=document.getElementById("history-count");
-      if(count)count.textContent=filtered.length+" / "+all.length;
+      if(count)count.textContent=realFiltered.length+" / "+realItems.length;
       renderDonationBalance(all);
     }
 
