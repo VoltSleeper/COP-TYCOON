@@ -428,7 +428,22 @@
     .chat-title { position: relative; margin: 0 0 12px; font-size: clamp(1.05rem, 2.3vw, 1.35rem); line-height: 1.35; color: #EFF4BD; }
     .chat-reason { position: relative; padding: 11px 13px; border-radius: 11px; background: #A2B447; color: #516F7A; font-size: .9rem; line-height: 1.5; }
     .chat-message:nth-child(even) .chat-reason { background: #EFF4BD; }
-    .chat-gift { margin-left:6px; display:inline-flex; align-items:center; justify-content:center; font-size:1.45rem; line-height:1; vertical-align:middle; } .chat-anonymous { opacity:.85; } .anonymous-name { position:relative; display:inline-flex; align-items:center; min-width:84px; min-height:24px; overflow:hidden; border-radius:7px; background:#516F7A; color:#EFF4BD; } .anonymous-mask { display:inline-flex; align-items:center; gap:4px; width:100%; padding:4px 7px; letter-spacing:.08em; background:repeating-linear-gradient(135deg,#23561A 0 7px,#516F7A 7px 14px); color:#EFF4BD; font-size:.7rem; font-weight:800; }
+    .chat-gift { margin-left:6px; display:inline-flex; align-items:center; justify-content:center; font-size:1.45rem; line-height:1; vertical-align:middle; }
+    .donation-balance { margin:30px 0 8px; padding:24px; border:1px solid #516F7A88; border-radius:22px; background:linear-gradient(135deg,#102C3D,#173D4D); color:#EFF4BD; box-shadow:0 12px 28px #071A2680; }
+    .donation-balance h3 { margin:0 0 18px; text-align:center; font-size:clamp(1.15rem,2.4vw,1.55rem); }
+    .donation-totals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .donation-total { padding:18px; border:1px solid #86D6A566; border-radius:16px; background:#173D4D; text-align:center; min-width:0; }
+    .donation-total .donation-icon { display:block; font-size:2rem; margin-bottom:6px; }
+    .donation-total strong { display:block; font-size:clamp(1.1rem,3vw,1.55rem); overflow-wrap:anywhere; }
+    .donation-total span:last-child { display:block; margin-top:5px; color:#B8D3D7; font-size:.88rem; }
+    .donation-balance-toggle { display:block; margin:18px auto 0; border:1px solid #86D6A5; border-radius:999px; padding:11px 24px; background:#86D6A5; color:#102C3D; font:inherit; font-weight:800; cursor:pointer; }
+    .donation-details { margin-top:18px; padding:18px; border-radius:16px; background:#0D2636; }
+    .donation-details[hidden] { display:none; }
+    .donation-detail-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    .donation-detail { padding:14px; border-radius:12px; background:#173D4D; text-align:center; }
+    .donation-detail span { display:block; color:#B8D3D7; font-size:.82rem; margin-bottom:7px; }
+    .donation-detail strong { overflow-wrap:anywhere; }
+    @media(max-width:640px){.donation-totals{grid-template-columns:1fr}.donation-detail-grid{grid-template-columns:1fr}} .chat-anonymous { opacity:.85; } .anonymous-name { position:relative; display:inline-flex; align-items:center; min-width:84px; min-height:24px; overflow:hidden; border-radius:7px; background:#516F7A; color:#EFF4BD; } .anonymous-mask { display:inline-flex; align-items:center; gap:4px; width:100%; padding:4px 7px; letter-spacing:.08em; background:repeating-linear-gradient(135deg,#23561A 0 7px,#516F7A 7px 14px); color:#EFF4BD; font-size:.7rem; font-weight:800; }
     .chat-meta { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 10px; color: #EFF4BD; font-size: .72rem; }
     .history-admin-bar { display:flex; align-items:center; justify-content:space-between; gap:14px; margin:18px 0 6px; min-height:44px; }
     .admin-caption { margin:0; color:var(--muted); font-size:.8rem; }
@@ -1213,7 +1228,7 @@
           <label id="admin-reason-label">Motivo
             <input id="admin-reason" required maxlength="240" placeholder="Describe brevemente el motivo">
           </label>
-          <div class="admin-extra-options"><label class="admin-check"><input id="admin-rose" type="checkbox"> <span>🌹 Donación con rosa</span></label><label class="admin-check"><input id="admin-anonymous" type="checkbox"> <span>🕶️ Donación anónima</span></label></div>
+          <div class="admin-extra-options"><label class="admin-check"><input id="admin-rose" type="checkbox"> <span>🌹 Donación con rosa</span></label><label class="admin-check"><input id="admin-anonymous" type="checkbox"> <span>🕶️ Donación anónima</span></label><label class="admin-check"><input id="admin-fund-ngo" type="checkbox"> <span>🪙 Fondo de donaciones a ONG</span></label><label class="admin-check"><input id="admin-fund-international" type="checkbox"> <span>💵 Fondo de donaciones internacionales</span></label></div>
           <div class="admin-form-actions">
             <button class="primary" id="admin-submit" type="submit">Añadir al historial</button>
             <button class="back" id="admin-cancel" type="button" onclick="cancelEdit()" hidden>Cancelar edición</button>
@@ -1222,6 +1237,15 @@
         <p class="admin-warning" id="admin-warning">Modo demo: los cambios se guardan solo en este navegador. Revertir marca una transacción como anulada; no mueve dinero ni modifica presupuestos reales.</p>
       </div>
       <div class="country-search"><input id="history-search" type="search" placeholder="Buscar país en el historial…" aria-label="Buscar país en el historial"><span class="search-count" id="history-count"></span></div><div class="history-chat" id="history-chat" aria-label="Mensajes del historial"></div>
+    <section class="donation-balance" id="donation-balance"><h3 id="donation-balance-title">🌍 Balance de donaciones</h3>
+      <div class="donation-totals"><div class="donation-total"><span class="donation-icon">🪙</span><strong id="ngo-donation-total">$0</strong><span id="ngo-donation-label">Donaciones a ONG</span></div>
+      <div class="donation-total"><span class="donation-icon">💵</span><strong id="international-donation-total">$0</strong><span id="international-donation-label">Donaciones internacionales</span></div></div>
+      <button class="donation-balance-toggle" id="donation-balance-toggle" type="button" aria-expanded="false" aria-controls="donation-details">📊 Balance global</button>
+      <div class="donation-details" id="donation-details" hidden><div class="donation-detail-grid">
+        <div class="donation-detail"><span id="top-donor-label">País que más ha donado</span><strong id="top-donor-value">—</strong></div>
+        <div class="donation-detail"><span id="top-recipient-label">País que más ha recibido</span><strong id="top-recipient-value">—</strong></div>
+        <div class="donation-detail"><span id="top-project-label">Proyecto con más fondos</span><strong id="top-project-value">—</strong></div>
+      </div></div></section>
     </section>
   </main>
 
@@ -1610,7 +1634,9 @@
       const rawReason=String(raw.reason||"");
       const metaRose=raw.rose===true||/\[rose=1\]/i.test(rawReason);
       const metaAnonymous=raw.anonymous===true||/\[anonymous=1\]/i.test(rawReason);
-      const cleanReason=rawReason.replace(/\[rose=1\]\s*/ig,"").replace(/\[anonymous=1\]\s*/ig,"").trim();
+      const fundMatch=rawReason.match(/\[fund=(ngo|international)\]/i);
+      const donationFund=raw.fund==="ngo"||raw.fund==="international"?raw.fund:(fundMatch?fundMatch[1].toLowerCase():null);
+      const cleanReason=rawReason.replace(/\[rose=1\]\s*/ig,"").replace(/\[anonymous=1\]\s*/ig,"").replace(/\[fund=(?:ngo|international)\]\s*/ig,"").trim();
       const title=String(raw.title||"");
       const titleNorm=normalizeSimText(title);
       const allCountries=[];
@@ -1633,7 +1659,7 @@
       const receiverStakeholder=findStakeholder(raw.receiver||"");
       const senderName=sender?.es||senderStakeholder?.es||String(raw.sender||raw.country||"").trim()||"Donante";
       const receiverName=receiver?.es||receiverStakeholder?.es||String(raw.receiver||"").trim()||"Receptor";
-      return {...raw,sender:senderName,receiver:receiverName,amount,reason:cleanReason,rose:metaRose,anonymous:metaAnonymous};
+      return {...raw,sender:senderName,receiver:receiverName,amount,reason:cleanReason,rose:metaRose,anonymous:metaAnonymous,fund:donationFund};
     }
 
     function getBudgetState(country){
@@ -2429,7 +2455,7 @@
     let editingTransactionId = null;
 
     function normalizeHistoryRow(row){return transactionData({id:row.id,country:row.country||row.sender||"",sender:row.sender||"",receiver:row.receiver||"",amount:Number(row.amount||0),title:row.title||"",reason:row.reason||"",time:row.time||"—",reversed:!!row.reversed});}
-    function historyPayload(item){const data=transactionData(item);const encodedReason=(data.rose?"[rose=1] ":"")+(data.anonymous?"[anonymous=1] ":"")+(data.reason||"");return {id:data.id,country:data.sender||data.country||"🌍",sender:data.sender||data.country||"",receiver:data.receiver||"",amount:Number(data.amount||0),title:data.title||buildTransactionTitle(data.sender,data.receiver,data.amount),reason:encodedReason,time:data.time||"—",reversed:!!data.reversed};}
+    function historyPayload(item){const data=transactionData(item);const encodedReason=(data.rose?"[rose=1] ":"")+(data.anonymous?"[anonymous=1] ":"")+(data.fund?"[fund="+data.fund+"] ":"")+(data.reason||"");return {id:data.id,country:data.sender||data.country||"🌍",sender:data.sender||data.country||"",receiver:data.receiver||"",amount:Number(data.amount||0),title:data.title||buildTransactionTitle(data.sender,data.receiver,data.amount),reason:encodedReason,time:data.time||"—",reversed:!!data.reversed};}
     function buildTransactionTitle(sender,receiver,amount){
       const a=findCountry(sender),sa=findStakeholder(sender),b=findCountry(receiver),stake=findStakeholder(receiver),lang=document.getElementById("language")?.value||"es";
       const an=a?(a[lang]||a.es):sa?(sa[lang]||sa.es):sender||({es:"Donante",en:"Donor",fr:"Donateur"}[lang]||"Donante");
@@ -2518,8 +2544,37 @@ function renderHistory(){
       }).join("")||'<p class="note">'+t.emptyHistory+"</p>";
       const count=document.getElementById("history-count");
       if(count)count.textContent=filtered.length+" / "+all.length;
+      renderDonationBalance(all);
     }
 
+    function renderDonationBalance(allItems){
+      const lang=document.getElementById("language")?.value||"es";
+      const items=(allItems||transactions.map(transactionData)).filter(item=>!item.reversed&&item.amount>0&&item.fund);
+      const totals={ngo:0,international:0},donors=new Map(),recipients=new Map(),projects=new Map();
+      items.forEach(item=>{
+        totals[item.fund]+=Number(item.amount)||0;
+        if(findCountry(item.sender))donors.set(item.sender,(donors.get(item.sender)||0)+Number(item.amount));
+        if(item.fund==="international"&&findCountry(item.receiver))recipients.set(item.receiver,(recipients.get(item.receiver)||0)+Number(item.amount));
+        const project=String(item.reason||"").trim();if(project)projects.set(project,(projects.get(project)||0)+Number(item.amount));
+      });
+      const money=value=>new Intl.NumberFormat(lang==="en"?"en-US":lang==="fr"?"fr-FR":"es-ES",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value);
+      const leader=map=>[...map.entries()].sort((a,b)=>b[1]-a[1])[0];
+      const donor=leader(donors),recipient=leader(recipients),project=leader(projects);
+      document.getElementById("ngo-donation-total").textContent=money(totals.ngo);
+      document.getElementById("international-donation-total").textContent=money(totals.international);
+      document.getElementById("top-donor-value").textContent=donor?(findCountry(donor[0])?.[lang]||donor[0])+" · "+money(donor[1]):"—";
+      document.getElementById("top-recipient-value").textContent=recipient?(findCountry(recipient[0])?.[lang]||recipient[0])+" · "+money(recipient[1]):"—";
+      document.getElementById("top-project-value").textContent=project?project[0]+" · "+money(project[1]):"—";
+      const labels={es:["🌍 Balance de donaciones","Donaciones a ONG","Donaciones internacionales","📊 Balance global","País que más ha donado","País que más ha recibido","Proyecto con más fondos"],en:["🌍 Donation balance","NGO donations","International donations","📊 Global balance","Top donating country","Top recipient country","Top-funded project"],fr:["🌍 Bilan des dons","Dons aux ONG","Dons internationaux","📊 Bilan mondial","Pays ayant le plus donné","Pays ayant reçu le plus","Projet le mieux financé"]}[lang]||[];
+      ["donation-balance-title","ngo-donation-label","international-donation-label","donation-balance-toggle","top-donor-label","top-recipient-label","top-project-label"].forEach((id,index)=>{document.getElementById(id).textContent=labels[index];});
+    }
+    document.getElementById("donation-balance-toggle").addEventListener("click",()=>{
+      const details=document.getElementById("donation-details"),button=document.getElementById("donation-balance-toggle");
+      details.hidden=!details.hidden;button.setAttribute("aria-expanded",String(!details.hidden));
+    });
+    ["admin-fund-ngo","admin-fund-international"].forEach(id=>document.getElementById(id).addEventListener("change",event=>{
+      if(event.target.checked)document.getElementById(id==="admin-fund-ngo"?"admin-fund-international":"admin-fund-ngo").checked=false;
+    }));
     const historySearch=document.getElementById("history-search");
     if(historySearch)historySearch.addEventListener("input",renderHistory);
     function toggleAdmin() {
@@ -2591,6 +2646,8 @@ function renderHistory(){
       document.getElementById("admin-reason").value=item.reason||"";
       document.getElementById("admin-rose").checked=!!item.rose;
       document.getElementById("admin-anonymous").checked=!!item.anonymous;
+      document.getElementById("admin-fund-ngo").checked=item.fund==="ngo";
+      document.getElementById("admin-fund-international").checked=item.fund==="international";
       document.getElementById("admin-submit").textContent=(translations[document.getElementById("language").value]||translations.es).save;
       document.getElementById("admin-cancel").hidden=false;
       document.getElementById("admin-panel").hidden=false;
@@ -2603,6 +2660,8 @@ function renderHistory(){
       if (form) form.reset();
       document.getElementById("admin-rose").checked=false;
       document.getElementById("admin-anonymous").checked=false;
+      document.getElementById("admin-fund-ngo").checked=false;
+      document.getElementById("admin-fund-international").checked=false;
       const submit = document.getElementById("admin-submit");
       const cancel = document.getElementById("admin-cancel");
       if (submit) submit.textContent = (translations[document.getElementById("language").value] || translations.es).add;
@@ -2675,6 +2734,7 @@ function renderHistory(){
       const reason=document.getElementById("admin-reason").value.trim();
       const rose=document.getElementById("admin-rose").checked;
       const anonymous=document.getElementById("admin-anonymous").checked;
+      const fund=document.getElementById("admin-fund-ngo").checked?"ngo":document.getElementById("admin-fund-international").checked?"international":null;
       const sender=findCountry(senderName);
       const receiverCountry=findCountry(receiverName);
       const stakeholder=findStakeholder(receiverName);
@@ -2689,11 +2749,11 @@ function renderHistory(){
       try{
         if(editingTransactionId!==null){
           const existing=transactions.find(entry=>entry.id===editingTransactionId);if(!existing)return;
-          const updated={...transactionData(existing),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,rose,anonymous,time:existing.time||now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:!!existing.reversed};
+          const updated={...transactionData(existing),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,rose,anonymous,fund,time:existing.time||now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:!!existing.reversed};
           await callAdminFunction("update",{id:existing.id,patch:historyPayload(updated)});
           transactions=transactions.map(item=>item.id===existing.id?updated:item);
         }else{
-          const newItem={id:Date.now(),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,rose,anonymous,time:now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:false};
+          const newItem={id:Date.now(),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,rose,anonymous,fund,time:now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:false};
           const saved=await callAdminFunction("insert",{record:historyPayload(newItem)});
           newItem.id=saved.id;
           transactions.unshift(newItem);
