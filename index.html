@@ -181,6 +181,23 @@
       opacity: .8;
     }
 
+    .stakeholder-animation-slot {
+      overflow: hidden;
+      padding: 8px;
+    }
+
+    .stakeholder-mascot-image {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      image-rendering: auto;
+      pointer-events: none;
+      user-select: none;
+    }
+
     .card h2 {
       font-family: 'Happy Monkey', system-ui, sans-serif;
       margin: 0 0 8px;
@@ -1132,7 +1149,7 @@
 
       <div class="cards">
         <button class="card" onclick="openSection('lobby')">
-          <div class="animation-slot" aria-label="Espacio reservado para animación"><span class="animation-placeholder" id="animation-label">Animación</span></div>
+          <div class="animation-slot stakeholder-animation-slot" aria-label="Animalito animado"><img id="stakeholder-mascot-animation" class="stakeholder-mascot-image" src="assets/animations/stakeholders/IMG_4581.png" alt="Animalito animado" draggable="false"></div>
           <h2 id="lobby-title">Stakeholders</h2>
           <p id="lobby-desc">Consulta los países, representantes y presupuestos.</p>
         </button>
@@ -2828,6 +2845,26 @@ function renderHistory(){
         alert("No se pudo sincronizar el cambio con Supabase.");
       }
     });
+
+    // Stakeholders mascot: three-frame ping-pong animation at 2 frames per second.
+    (function initStakeholderMascotAnimation(){
+      const image=document.getElementById("stakeholder-mascot-animation");
+      if(!image)return;
+      const frames=[
+        "assets/animations/stakeholders/IMG_4581.png",
+        "assets/animations/stakeholders/IMG_4582.png",
+        "assets/animations/stakeholders/IMG_4583.png"
+      ];
+      frames.forEach(src=>{const preload=new Image();preload.src=src;});
+      let frameIndex=0;
+      let direction=1;
+      window.setInterval(()=>{
+        frameIndex+=direction;
+        if(frameIndex>=frames.length-1){frameIndex=frames.length-1;direction=-1;}
+        else if(frameIndex<=0){frameIndex=0;direction=1;}
+        image.src=frames[frameIndex];
+      },500);
+    })();
 
     renderCountryRoster();
     renderHistory();
