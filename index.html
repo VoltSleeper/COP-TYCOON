@@ -1675,6 +1675,11 @@
       return ["unión europea","union europea","european union","ue","eu","union européenne"].map(normalizeSimText).includes(normalized);
     }
 
+    function isLobbyDonorName(value){
+      const stakeholder=findStakeholder(value);
+      return !!stakeholder && normalizeSimText(stakeholder.es).startsWith("lobby ");
+    }
+
     function findCountry(value){
       const normalized=normalizeSimText(value||"");
       return countryRoster.find(country=>[country.es,country.en,country.fr].some(name=>normalizeSimText(name)===normalized)) || null;
@@ -2632,14 +2637,14 @@ function renderHistory(){
       const totals={ngo:0,international:0},donors=new Map(),recipients=new Map(),projects=new Map();
       items.forEach(item=>{
         totals[item.fund]+=Number(item.amount)||0;
-        if(findCountry(item.displaySender)||isEuropeanUnionName(item.displaySender))donors.set(item.displaySender,(donors.get(item.displaySender)||0)+Number(item.amount));
+        if(findCountry(item.displaySender)||isEuropeanUnionName(item.displaySender)||isLobbyDonorName(item.displaySender))donors.set(item.displaySender,(donors.get(item.displaySender)||0)+Number(item.amount));
         if(item.fund==="international"&&findCountry(item.receiver))recipients.set(item.receiver,(recipients.get(item.receiver)||0)+Number(item.amount));
         const project=String(item.project||"").trim();if(project)projects.set(project,(projects.get(project)||0)+Number(item.amount));
       });
       const money=value=>new Intl.NumberFormat(lang==="en"?"en-US":lang==="fr"?"fr-FR":"es-ES",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value);
       const leader=map=>[...map.entries()].sort((a,b)=>b[1]-a[1])[0];
       const publicDonors=new Map(),anonymousDonorAmounts=new Map();
-      items.forEach(item=>{if(findCountry(item.displaySender)||isEuropeanUnionName(item.displaySender)){if(!item.anonymous)publicDonors.set(item.displaySender,(publicDonors.get(item.displaySender)||0)+Number(item.amount));else anonymousDonorAmounts.set(item.displaySender,(anonymousDonorAmounts.get(item.displaySender)||0)+Number(item.amount));}});
+      items.forEach(item=>{if(findCountry(item.displaySender)||isEuropeanUnionName(item.displaySender)||isLobbyDonorName(item.displaySender)){if(!item.anonymous)publicDonors.set(item.displaySender,(publicDonors.get(item.displaySender)||0)+Number(item.amount));else anonymousDonorAmounts.set(item.displaySender,(anonymousDonorAmounts.get(item.displaySender)||0)+Number(item.amount));}});
       // Admin sees the complete donor ranking, including anonymous donations; public ranking excludes them.
       const donor=leader(adminUnlocked?donors:publicDonors),recipient=leader(recipients),project=leader(projects);
       const totalDonated=totals.ngo+totals.international;
@@ -2834,17 +2839,19 @@ function renderHistory(){
       const anonymous=document.getElementById("admin-anonymous").checked;
       const fund=document.getElementById("admin-fund-ngo").checked?"ngo":document.getElementById("admin-fund-international").checked?"international":null;
       const sender=findCountry(senderName);
+      const senderStakeholder=findStakeholder(senderName);
       const europeanUnionDonor=isEuropeanUnionName(senderName);
-      const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||"";
+      const lobbyDonor=isLobbyDonorName(senderName);
+      const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||((lobbyDonor&&senderStakeholder)?senderStakeholder.es:"");
       const receiverCountry=findCountry(receiverName);
       const stakeholder=findStakeholder(receiverName);
       const lobbyMatch=receiverName.match(/^lobby\s*([123])$/i);
       const receiver=receiverCountry || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName ? null : (project ? "Proyecto: "+project : senderLabel)));
-      if(!sender&&!europeanUnionDonor){alert(localizedUi("validSender",document.getElementById("language").value));return;}
+      if(!sender&&!europeanUnionDonor&&!lobbyDonor){alert(localizedUi("validSender",document.getElementById("language").value));return;}
       if(receiverName && !receiver){alert(localizedUi("validReceiver",document.getElementById("language").value));return;}
       if(!receiver&&!project){alert(({es:"Selecciona un receptor o indica el proyecto que recibirá la donación.",en:"Choose a recipient or enter the project receiving the donation.",fr:"Choisissez un destinataire ou indiquez le projet bénéficiaire."})[document.getElementById("language").value]||"Choose a recipient or project.");return;}
       if(!Number.isFinite(amount)||amount<=0){alert(localizedUi("validAmount",document.getElementById("language").value));return;}
-      const currentState=europeanUnionDonor?null:getBudgetState(sender);
+      const currentState=(europeanUnionDonor||lobbyDonor)?null:getBudgetState(sender);
       if(currentState&&Number.isFinite(currentState.available)&&amount>currentState.available){const lang=document.getElementById("language").value;alert(localizedUi("noFunds",lang)+" ("+formatSimMoney(currentState.available,lang)+").");return;}
       const now=new Date();
       try{
