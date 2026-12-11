@@ -2523,7 +2523,7 @@
     let editingTransactionId = null;
     let privateDonorById = Object.create(null);
 
-    function normalizeHistoryRow(row){return transactionData({id:row.id,country:row.country||row.sender||"",sender:row.sender||"",receiver:row.receiver||"",amount:Number(row.amount||0),title:row.title||"",reason:row.reason||"",project:row.project||"",time:row.time||"—",reversed:!!row.reversed});}
+    function normalizeHistoryRow(row){const donor=String(row.sender||row.country||"").trim();return transactionData({id:row.id,country:donor,sender:donor,receiver:row.receiver||"",amount:Number(row.amount||0),title:row.title||"",reason:row.reason||"",project:row.project||"",time:row.time||"—",reversed:!!row.reversed});}
     function historyPayload(item){
       const data=transactionData(item),publicSender=data.anonymous?"Anónimo":(data.sender||data.country||"");
       const encodedReason=(data.rose?"[rose=1] ":"")+(data.anonymous?"[anonymous=1] ":"")+(data.fund?"[fund="+data.fund+"] ":"")+(data.day?"[day="+data.day+"] ":"")+(data.reason||"");
