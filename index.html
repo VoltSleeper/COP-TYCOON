@@ -2885,7 +2885,7 @@ function renderHistory(){
       const receiverLobby=findLobbyDonor(receiverName);
       const stakeholder=findStakeholder(receiverName);
       const lobbyMatch=receiverName.match(/^lobby\s*([123])$/i);
-      const receiver=receiverCountry || (receiverLobby ? receiverLobby.es : null) || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName ? null : (project ? "Proyecto: "+project : senderLabel)));
+      const receiver=receiverCountry || (receiverLobby ? receiverLobby.es : null) || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName || (project ? "Proyecto: "+project : senderLabel)));
       if(!sender&&!europeanUnionDonor&&!lobbyDonor){alert(localizedUi("validSender",document.getElementById("language").value));return;}
       if(receiverName && !receiver){alert(localizedUi("validReceiver",document.getElementById("language").value));return;}
       if(!receiver&&!project){alert(({es:"Selecciona un receptor o indica el proyecto que recibirá la donación.",en:"Choose a recipient or enter the project receiving the donation.",fr:"Choisissez un destinataire ou indiquez le projet bénéficiaire."})[document.getElementById("language").value]||"Choose a recipient or project.");return;}
