@@ -1722,16 +1722,19 @@
       });
       allCountries.sort((a,b)=>a.index-b.index||b.length-a.length);
       const uniqueCountries=[...new Map(allCountries.map(x=>[x.country.en,x])).values()];
-      let sender=findCountry(raw.sender||raw.country||"");
+      const explicitSender=String(raw.sender||raw.country||"").trim();
+      let sender=findCountry(explicitSender);
       let receiver=findCountry(raw.receiver||"");
-      if(!sender && uniqueCountries.length)sender=uniqueCountries[0].country;
+      // Never infer the donor from the transaction title when an explicit sender exists:
+      // for "Lobby ACS ha donado ... a Tuvalu", title parsing otherwise mislabels Tuvalu as donor.
+      if(!sender && !explicitSender && uniqueCountries.length)sender=uniqueCountries[0].country;
       if(!receiver && uniqueCountries.length>1)receiver=uniqueCountries.find(x=>x.country!==sender)?.country||null;
       let amount=Number(raw.amount);
       if(!Number.isFinite(amount)||amount<=0)amount=parseMoneyFromText(title);
       if(!Number.isFinite(amount)||amount<=0)amount=0;
       const senderStakeholder=findStakeholder(raw.sender||raw.country||"");
       const receiverStakeholder=findStakeholder(raw.receiver||"");
-      const senderName=sender?.es||senderStakeholder?.es||(isEuropeanUnionName(raw.sender||raw.country)?"Unión Europea":String(raw.sender||raw.country||"").trim())||"Donante";
+      const senderName=senderStakeholder?.es||sender?.es||(isEuropeanUnionName(explicitSender)?"Unión Europea":explicitSender)||"Donante";
       const receiverName=receiver?.es||receiverStakeholder?.es||String(raw.receiver||"").trim()||(project?("Proyecto: "+project):"Receptor");
       return {...raw,sender:senderName,receiver:receiverName,amount,reason:cleanReason,project,rose:metaRose,anonymous:metaAnonymous,fund:donationFund,day:recordDay};
     }
