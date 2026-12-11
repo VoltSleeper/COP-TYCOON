@@ -1735,8 +1735,9 @@
       const lobbySender=findLobbyDonor(explicitSender);
       const senderStakeholder=findStakeholder(explicitSender);
       const receiverStakeholder=findStakeholder(raw.receiver||"");
+      const receiverLobby=findLobbyDonor(raw.receiver||"");
       const senderName=lobbySender?.es||senderStakeholder?.es||sender?.es||(isEuropeanUnionName(explicitSender)?"Unión Europea":explicitSender)||"Donante";
-      const receiverName=receiver?.es||receiverStakeholder?.es||String(raw.receiver||"").trim()||(project?("Proyecto: "+project):"Receptor");
+      const receiverName=receiver?.es||receiverLobby?.es||receiverStakeholder?.es||String(raw.receiver||"").trim()||(project?("Proyecto: "+project):"Receptor");
       return {...raw,sender:senderName,receiver:receiverName,amount,reason:cleanReason,project,rose:metaRose,anonymous:metaAnonymous,fund:donationFund,day:recordDay};
     }
 
@@ -2881,9 +2882,10 @@ function renderHistory(){
       const lobbyDonor=!!lobbyEntity;
       const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||(lobbyEntity?.es||"");
       const receiverCountry=findCountry(receiverName);
+      const receiverLobby=findLobbyDonor(receiverName);
       const stakeholder=findStakeholder(receiverName);
       const lobbyMatch=receiverName.match(/^lobby\s*([123])$/i);
-      const receiver=receiverCountry || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName ? null : (project ? "Proyecto: "+project : senderLabel)));
+      const receiver=receiverCountry || (receiverLobby ? receiverLobby.es : null) || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName ? null : (project ? "Proyecto: "+project : senderLabel)));
       if(!sender&&!europeanUnionDonor&&!lobbyDonor){alert(localizedUi("validSender",document.getElementById("language").value));return;}
       if(receiverName && !receiver){alert(localizedUi("validReceiver",document.getElementById("language").value));return;}
       if(!receiver&&!project){alert(({es:"Selecciona un receptor o indica el proyecto que recibirá la donación.",en:"Choose a recipient or enter the project receiving the donation.",fr:"Choisissez un destinataire ou indiquez le projet bénéficiaire."})[document.getElementById("language").value]||"Choose a recipient or project.");return;}
