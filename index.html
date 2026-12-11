@@ -1670,6 +1670,11 @@
       return `<img src="https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/svg/${code}.svg" alt="${escapeHTML(flag)}" loading="lazy" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
     }
 
+    function isEuropeanUnionName(value){
+      const normalized=normalizeSimText(value||"");
+      return ["unión europea","union europea","european union","ue","eu","union européenne"].map(normalizeSimText).includes(normalized);
+    }
+
     function findCountry(value){
       const normalized=normalizeSimText(value||"");
       return countryRoster.find(country=>[country.es,country.en,country.fr].some(name=>normalizeSimText(name)===normalized)) || null;
@@ -1706,8 +1711,8 @@
       if(!Number.isFinite(amount)||amount<=0)amount=0;
       const senderStakeholder=findStakeholder(raw.sender||raw.country||"");
       const receiverStakeholder=findStakeholder(raw.receiver||"");
-      const senderName=sender?.es||senderStakeholder?.es||String(raw.sender||raw.country||"").trim()||"Donante";
-      const receiverName=receiver?.es||receiverStakeholder?.es||String(raw.receiver||"").trim()||"Receptor";
+      const senderName=sender?.es||senderStakeholder?.es||(isEuropeanUnionName(raw.sender||raw.country)?"Unión Europea":String(raw.sender||raw.country||"").trim())||"Donante";
+      const receiverName=receiver?.es||receiverStakeholder?.es||String(raw.receiver||"").trim()||(project?("Proyecto: "+project):"Receptor");
       return {...raw,sender:senderName,receiver:receiverName,amount,reason:cleanReason,project,rose:metaRose,anonymous:metaAnonymous,fund:donationFund,day:recordDay};
     }
 
@@ -2605,7 +2610,7 @@ function renderHistory(){
       const filtered=all.filter(item=>[item.anonymous&&adminUnlocked?(item.privateSender||privateDonorById[String(item.id)]||item.sender):item.sender,item.receiver,item.title,item.reason,item.project].join(" ").toLocaleLowerCase().includes(query));
       host.innerHTML=filtered.map((item,index)=>{
         const effectiveSender=item.anonymous&&adminUnlocked?(item.privateSender||privateDonorById[String(item.id)]||item.sender):item.sender;
-        const sender=findCountry(effectiveSender),actualCountryName=(sender?(sender[lang]||sender.es):effectiveSender||item.country||localizedUi("anonymous",lang)),isPublicAnonymous=!!item.anonymous&&!adminUnlocked,countryName=isPublicAnonymous?localizedUi("anonymous",lang):actualCountryName,title=isPublicAnonymous?buildTransactionTitle(localizedUi("anonymous",lang),item.receiver,item.amount):buildTransactionTitle(effectiveSender,item.receiver,item.amount),reversed=item.reversed?'<span class="reversed-tag">'+t.reversed+"</span>":"";
+        const sender=findCountry(effectiveSender),actualCountryName=(sender?(sender[lang]||sender.es):(isEuropeanUnionName(effectiveSender)?({es:"Unión Europea",en:"European Union",fr:"Union européenne"}[lang]||"Unión Europea"):effectiveSender||item.country||localizedUi("anonymous",lang))),isPublicAnonymous=!!item.anonymous&&!adminUnlocked,countryName=isPublicAnonymous?localizedUi("anonymous",lang):actualCountryName,title=isPublicAnonymous?buildTransactionTitle(localizedUi("anonymous",lang),item.receiver,item.amount):buildTransactionTitle(effectiveSender,item.receiver,item.amount),reversed=item.reversed?'<span class="reversed-tag">'+t.reversed+"</span>":"";
         const controls=adminUnlocked?'<div class="chat-admin-actions"><button type="button" onclick="editTransaction('+item.id+')">✏️ '+t.edit+'</button><button type="button" class="reverse-action" onclick="reverseTransaction('+item.id+')">'+(item.reversed?"↩ "+t.restore:"↶ "+t.reverse)+'</button><button type="button" class="delete-action" onclick="deleteTransaction('+item.id+')">🗑 '+t.delete+"</button></div>":"";
         return '<article class="chat-message '+(index%2?"is-right":"")+(item.reversed?" is-reversed":"")+'"><div class="chat-mascot"><div class="mascot-art" aria-hidden="true">'+(sender?.flag||"🌍")+'</div><div class="mascot-name">'+(isPublicAnonymous?'<span class="anonymous-name" aria-label="'+escapeHTML(localizedUi("anonymousDonor",lang))+'">'+escapeHTML(localizedUi("anonymous",lang))+'</span>':escapeHTML(countryName)+(item.anonymous&&adminUnlocked?' <span class="admin-anonymous-note">('+({es:"anónimo",en:"anonymous",fr:"anonyme"}[lang])+')</span>':""))+'</div></div><div class="chat-bubble"><span class="live">● '+(t.live||"LIVE")+'</span>'+reversed+'<h3 class="chat-title">'+escapeHTML(title)+'</h3>'+(item.reason?'<div class="chat-reason">'+t.reasonPrefix+" "+escapeHTML(localizeHistoryReason(item.reason,lang))+'</div>':"")+(item.project?'<div class="chat-project"><strong>'+(lang==="en"?"Project":lang==="fr"?"Projet":"Proyecto")+":</strong> "+escapeHTML(item.project)+'</div>':"")+'<div class="chat-meta">→ '+escapeHTML((findCountry(item.receiver)?.[lang]||findCountry(item.receiver)?.es||findStakeholder(item.receiver)?.[lang]||findStakeholder(item.receiver)?.es||item.receiver||"—"))+" · "+(item.amount?formatSimMoney(item.amount,lang):"—")+" · "+escapeHTML(item.time||"—")+(item.fund?'<span class="chat-gift" aria-label="'+(item.fund==="ngo"?(lang==="en"?"NGO donation":lang==="fr"?"Don à une ONG":"Donación a ONG"):(lang==="en"?"International donation":lang==="fr"?"Don international":"Donación internacional"))+'">'+(item.fund==="ngo"?"🪙":"💵")+'</span>':(item.rose?'<span class="chat-gift" aria-label="'+localizedUi("gift",lang)+'">🌹</span>':""))+'</div>'+controls+"</div></article>";
       }).join("")||'<p class="note">'+t.emptyHistory+"</p>";
@@ -2627,14 +2632,14 @@ function renderHistory(){
       const totals={ngo:0,international:0},donors=new Map(),recipients=new Map(),projects=new Map();
       items.forEach(item=>{
         totals[item.fund]+=Number(item.amount)||0;
-        if(findCountry(item.displaySender))donors.set(item.displaySender,(donors.get(item.displaySender)||0)+Number(item.amount));
+        if(findCountry(item.displaySender)||isEuropeanUnionName(item.displaySender))donors.set(item.displaySender,(donors.get(item.displaySender)||0)+Number(item.amount));
         if(item.fund==="international"&&findCountry(item.receiver))recipients.set(item.receiver,(recipients.get(item.receiver)||0)+Number(item.amount));
         const project=String(item.project||"").trim();if(project)projects.set(project,(projects.get(project)||0)+Number(item.amount));
       });
       const money=value=>new Intl.NumberFormat(lang==="en"?"en-US":lang==="fr"?"fr-FR":"es-ES",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(value);
       const leader=map=>[...map.entries()].sort((a,b)=>b[1]-a[1])[0];
       const publicDonors=new Map(),anonymousDonorAmounts=new Map();
-      items.forEach(item=>{if(findCountry(item.displaySender)){if(!item.anonymous)publicDonors.set(item.displaySender,(publicDonors.get(item.displaySender)||0)+Number(item.amount));else anonymousDonorAmounts.set(item.displaySender,(anonymousDonorAmounts.get(item.displaySender)||0)+Number(item.amount));}});
+      items.forEach(item=>{if(findCountry(item.displaySender)||isEuropeanUnionName(item.displaySender)){if(!item.anonymous)publicDonors.set(item.displaySender,(publicDonors.get(item.displaySender)||0)+Number(item.amount));else anonymousDonorAmounts.set(item.displaySender,(anonymousDonorAmounts.get(item.displaySender)||0)+Number(item.amount));}});
       // Admin sees the complete donor ranking, including anonymous donations; public ranking excludes them.
       const donor=leader(adminUnlocked?donors:publicDonors),recipient=leader(recipients),project=leader(projects);
       const totalDonated=totals.ngo+totals.international;
@@ -2829,25 +2834,28 @@ function renderHistory(){
       const anonymous=document.getElementById("admin-anonymous").checked;
       const fund=document.getElementById("admin-fund-ngo").checked?"ngo":document.getElementById("admin-fund-international").checked?"international":null;
       const sender=findCountry(senderName);
+      const europeanUnionDonor=isEuropeanUnionName(senderName);
+      const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||"";
       const receiverCountry=findCountry(receiverName);
       const stakeholder=findStakeholder(receiverName);
       const lobbyMatch=receiverName.match(/^lobby\s*([123])$/i);
-      const receiver=receiverCountry || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName ? null : sender));
-      if(!sender){alert(localizedUi("validSender",document.getElementById("language").value));return;}
+      const receiver=receiverCountry || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName ? null : (project ? "Proyecto: "+project : senderLabel)));
+      if(!sender&&!europeanUnionDonor){alert(localizedUi("validSender",document.getElementById("language").value));return;}
       if(receiverName && !receiver){alert(localizedUi("validReceiver",document.getElementById("language").value));return;}
+      if(!receiver&&!project){alert(({es:"Selecciona un receptor o indica el proyecto que recibirá la donación.",en:"Choose a recipient or enter the project receiving the donation.",fr:"Choisissez un destinataire ou indiquez le projet bénéficiaire."})[document.getElementById("language").value]||"Choose a recipient or project.");return;}
       if(!Number.isFinite(amount)||amount<=0){alert(localizedUi("validAmount",document.getElementById("language").value));return;}
-      const currentState=getBudgetState(sender);
+      const currentState=europeanUnionDonor?null:getBudgetState(sender);
       if(currentState&&Number.isFinite(currentState.available)&&amount>currentState.available){const lang=document.getElementById("language").value;alert(localizedUi("noFunds",lang)+" ("+formatSimMoney(currentState.available,lang)+").");return;}
       const now=new Date();
       try{
         if(editingTransactionId!==null){
           const existing=transactions.find(entry=>entry.id===editingTransactionId);if(!existing)return;
-          const updated={...transactionData(existing),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,project,rose,anonymous,fund,day:existing.day||localCalendarDate(now),time:existing.time||now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:!!existing.reversed};
+          const updated={...transactionData(existing),country:senderLabel,sender:senderLabel,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(senderLabel,typeof receiver==="string"?receiver:receiver.es,amount),reason,project,rose,anonymous,fund,day:existing.day||localCalendarDate(now),time:existing.time||now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:!!existing.reversed};
           const payload=historyPayload(updated),{privateSender,clearPrivateSender,...patch}=payload;
           await callAdminFunction("update",{id:existing.id,patch,privateSender,clearPrivateSender});
           transactions=transactions.map(item=>item.id===existing.id?updated:item);
         }else{
-          const newItem={id:Date.now(),country:sender.es,sender:sender.es,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(sender.es,typeof receiver==="string"?receiver:receiver.es,amount),reason,project,rose,anonymous,fund,day:localCalendarDate(now),time:now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:false};
+          const newItem={id:Date.now(),country:senderLabel,sender:senderLabel,receiver:typeof receiver==="string"?receiver:receiver.es,amount,title:buildTransactionTitle(senderLabel,typeof receiver==="string"?receiver:receiver.es,amount),reason,project,rose,anonymous,fund,day:localCalendarDate(now),time:now.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),reversed:false};
           const payload=historyPayload(newItem),{privateSender,...record}=payload;
           const saved=await callAdminFunction("insert",{record,privateSender});
           newItem.id=saved.id;
