@@ -2819,10 +2819,11 @@ function renderHistory(){
     });
 
     function findStakeholder(value){
-      const query=String(value||"").trim().toLocaleLowerCase();
+      const query=normalizeSimText(String(value||"").trim());
       if(!query)return null;
-      return stakeholderRoster.find(item=>[item.es,item.en,item.fr,...(item.aliases||[])].some(name=>String(name).toLocaleLowerCase()===query))
-        || stakeholderRoster.find(item=>[item.es,item.en,item.fr,...(item.aliases||[])].some(name=>String(name).toLocaleLowerCase().includes(query)))||null;
+      const names=item=>[item.es,item.en,item.fr,...(item.aliases||[])].map(name=>normalizeSimText(String(name||"").trim())).filter(Boolean);
+      return stakeholderRoster.find(item=>names(item).includes(query))
+        || stakeholderRoster.find(item=>names(item).some(name=>name.includes(query)))||null;
     }
 
     document.getElementById("admin-transaction-form").addEventListener("submit",async event=>{
