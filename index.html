@@ -1732,9 +1732,10 @@
       let amount=Number(raw.amount);
       if(!Number.isFinite(amount)||amount<=0)amount=parseMoneyFromText(title);
       if(!Number.isFinite(amount)||amount<=0)amount=0;
-      const senderStakeholder=findStakeholder(raw.sender||raw.country||"");
+      const lobbySender=findLobbyDonor(explicitSender);
+      const senderStakeholder=findStakeholder(explicitSender);
       const receiverStakeholder=findStakeholder(raw.receiver||"");
-      const senderName=senderStakeholder?.es||sender?.es||(isEuropeanUnionName(explicitSender)?"Unión Europea":explicitSender)||"Donante";
+      const senderName=lobbySender?.es||senderStakeholder?.es||sender?.es||(isEuropeanUnionName(explicitSender)?"Unión Europea":explicitSender)||"Donante";
       const receiverName=receiver?.es||receiverStakeholder?.es||String(raw.receiver||"").trim()||(project?("Proyecto: "+project):"Receptor");
       return {...raw,sender:senderName,receiver:receiverName,amount,reason:cleanReason,project,rose:metaRose,anonymous:metaAnonymous,fund:donationFund,day:recordDay};
     }
@@ -2528,7 +2529,12 @@
 
     function normalizeHistoryRow(row){const donor=String(row.sender||row.country||"").trim();return transactionData({id:row.id,country:donor,sender:donor,receiver:row.receiver||"",amount:Number(row.amount||0),title:row.title||"",reason:row.reason||"",project:row.project||"",time:row.time||"—",reversed:!!row.reversed});}
     function historyPayload(item){
-      const data=transactionData(item),publicSender=data.anonymous?"Anónimo":(data.sender||data.country||"");
+      const explicitDonor=String(item?.sender||item?.country||"").trim();
+      const lobbyDonor=findLobbyDonor(explicitDonor);
+      const data=transactionData({...item,sender:explicitDonor,country:explicitDonor});
+      if(lobbyDonor){data.sender=lobbyDonor.es;data.country=lobbyDonor.es;}
+      else if(isEuropeanUnionName(explicitDonor)){data.sender="Unión Europea";data.country="Unión Europea";}
+      const publicSender=data.anonymous?"Anónimo":(data.sender||data.country||"");
       const encodedReason=(data.rose?"[rose=1] ":"")+(data.anonymous?"[anonymous=1] ":"")+(data.fund?"[fund="+data.fund+"] ":"")+(data.day?"[day="+data.day+"] ":"")+(data.reason||"");
       return {id:data.id,country:publicSender||"🌍",sender:publicSender,receiver:data.receiver||"",amount:Number(data.amount||0),title:buildTransactionTitle(publicSender,data.receiver,data.amount),reason:encodedReason,project:data.project||"",time:data.time||"—",reversed:!!data.reversed,privateSender:data.anonymous?(data.privateSender||data.sender||data.country||""):null,clearPrivateSender:!data.anonymous};
     }
@@ -2581,8 +2587,12 @@
         if(error)throw error;
         transactions=Array.isArray(data)?data.map(normalizeHistoryRow):[];
         historyLoadedFromSupabase=true;
+        const warning=document.getElementById("admin-warning");
+        if(warning)warning.textContent="Conectado al historial compartido: los cambios se guardan para todos los participantes.";
       }catch(error){
         historyLoadedFromSupabase=false;
+        const warning=document.getElementById("admin-warning");
+        if(warning)warning.textContent="SIN CONEXIÓN AL HISTORIAL COMPARTIDO: los cambios no se guardarán para todos. Recarga la página o avisa a organización.";
         console.warn("Historial compartido no disponible todavía.",error);
         try{const saved=localStorage.getItem("copTycoonDemoHistory");transactions=saved?JSON.parse(saved):[...demoTransactions];}
         catch(localError){transactions=[...demoTransactions];}
