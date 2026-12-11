@@ -1675,10 +1675,13 @@
       return ["unión europea","union europea","european union","ue","eu","union européenne"].map(normalizeSimText).includes(normalized);
     }
 
-    function isLobbyDonorName(value){
-      const stakeholder=findStakeholder(value);
-      return !!stakeholder && normalizeSimText(stakeholder.es).startsWith("lobby ");
+    function findLobbyDonor(value){
+      const query=normalizeSimText(value||"");
+      if(!query)return null;
+      return stakeholderRoster.find(item=>normalizeSimText(item.es).startsWith("lobby ") &&
+        [item.es,item.en,item.fr,...(item.aliases||[])].some(name=>normalizeSimText(name)===query))||null;
     }
+    function isLobbyDonorName(value){ return !!findLobbyDonor(value); }
 
     function findCountry(value){
       const normalized=normalizeSimText(value||"");
@@ -2794,14 +2797,20 @@ function renderHistory(){
     const adminCountryInput=document.getElementById("admin-country");
     const adminCountrySuggestions=document.getElementById("admin-country-suggestions");
     function renderAdminCountrySuggestions() {
-      const query=adminCountryInput.value.trim().toLocaleLowerCase();
+      const query=normalizeSimText(adminCountryInput.value.trim());
       const lang=document.getElementById("language").value;
-      const matches=countryRoster.filter(country=>[country.es,country.en,country.fr].some(name=>name.toLocaleLowerCase().includes(query))).slice(0,12);
-      if(!matches.length){adminCountrySuggestions.hidden=true;adminCountrySuggestions.innerHTML="";return;}
-      adminCountrySuggestions.innerHTML=matches.map(country=>{
-        const name=country[lang]||country.en;
-        return `<button type="button" role="option" data-country="${escapeHTML(name)}">${country.flag} ${escapeHTML(name)}</button>`;
-      }).join("");
+      const countries=countryRoster.filter(country=>[country.es,country.en,country.fr].some(name=>normalizeSimText(name).includes(query)));
+      const lobbies=stakeholderRoster.filter(item=>normalizeSimText(item.es).startsWith("lobby ") &&
+        [item.es,item.en,item.fr,...(item.aliases||[])].some(name=>normalizeSimText(name).includes(query)));
+      const options=[
+        ...lobbies.map(item=>({name:item[lang]||item.en,icon:item.icon||"🏢"})),
+        ...(isEuropeanUnionName(query)?[{name:"Unión Europea",icon:"🇪🇺"}]:(!query||"unión europea european union ue eu".includes(query)?[{name:"Unión Europea",icon:"🇪🇺"}]:[])),
+        ...countries.map(country=>({name:country[lang]||country.en,icon:country.flag}))
+      ].slice(0,12);
+      if(!options.length){adminCountrySuggestions.hidden=true;adminCountrySuggestions.innerHTML="";return;}
+      adminCountrySuggestions.innerHTML=options.map(option=>
+        `<button type="button" role="option" data-country="${escapeHTML(option.name)}">${option.icon} ${escapeHTML(option.name)}</button>`
+      ).join("");
       adminCountrySuggestions.hidden=false;
     }
     adminCountryInput.addEventListener("input",renderAdminCountrySuggestions);
@@ -2841,9 +2850,10 @@ function renderHistory(){
       const fund=document.getElementById("admin-fund-ngo").checked?"ngo":document.getElementById("admin-fund-international").checked?"international":null;
       const sender=findCountry(senderName);
       const senderStakeholder=findStakeholder(senderName);
+      const lobbyEntity=findLobbyDonor(senderName);
       const europeanUnionDonor=isEuropeanUnionName(senderName);
-      const lobbyDonor=isLobbyDonorName(senderName);
-      const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||((lobbyDonor&&senderStakeholder)?senderStakeholder.es:"");
+      const lobbyDonor=!!lobbyEntity;
+      const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||(lobbyEntity?.es||"");
       const receiverCountry=findCountry(receiverName);
       const stakeholder=findStakeholder(receiverName);
       const lobbyMatch=receiverName.match(/^lobby\s*([123])$/i);
