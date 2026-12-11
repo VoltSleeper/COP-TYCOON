@@ -2881,13 +2881,14 @@ function renderHistory(){
       const lobbyEntity=findLobbyDonor(senderName);
       const europeanUnionDonor=isEuropeanUnionName(senderName);
       const lobbyDonor=!!lobbyEntity;
-      const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||(lobbyEntity?.es||"");
+      const greenpeaceDonor=!!senderStakeholder && normalizeSimText(senderStakeholder.es)===normalizeSimText("Activista de Greenpeace");
+      const senderLabel=europeanUnionDonor?"Unión Europea":sender?.es||(lobbyEntity?.es||"")||(greenpeaceDonor?senderStakeholder.es:"");
       const receiverCountry=findCountry(receiverName);
       const receiverLobby=findLobbyDonor(receiverName);
       const stakeholder=findStakeholder(receiverName);
       const lobbyMatch=receiverName.match(/^lobby\s*([123])$/i);
       const receiver=receiverCountry || (receiverLobby ? receiverLobby.es : null) || (stakeholder ? stakeholder.es : null) || (lobbyMatch ? "Lobby "+lobbyMatch[1] : (receiverName || (project ? "Proyecto: "+project : senderLabel)));
-      if(!sender&&!europeanUnionDonor&&!lobbyDonor){alert(localizedUi("validSender",document.getElementById("language").value));return;}
+      if(!sender&&!europeanUnionDonor&&!lobbyDonor&&!greenpeaceDonor){alert(localizedUi("validSender",document.getElementById("language").value));return;}
       if(receiverName && !receiver){alert(localizedUi("validReceiver",document.getElementById("language").value));return;}
       if(!receiver&&!project){alert(({es:"Selecciona un receptor o indica el proyecto que recibirá la donación.",en:"Choose a recipient or enter the project receiving the donation.",fr:"Choisissez un destinataire ou indiquez le projet bénéficiaire."})[document.getElementById("language").value]||"Choose a recipient or project.");return;}
       if(!Number.isFinite(amount)||amount<=0){alert(localizedUi("validAmount",document.getElementById("language").value));return;}
