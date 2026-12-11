@@ -1676,10 +1676,22 @@
     }
 
     function findLobbyDonor(value){
-      const query=normalizeSimText(value||"");
+      const query=normalizeSimText(value||"").replace(/[^a-z0-9]+/g," ").trim();
       if(!query)return null;
-      return stakeholderRoster.find(item=>normalizeSimText(item.es).startsWith("lobby ") &&
-        [item.es,item.en,item.fr,...(item.aliases||[])].some(name=>normalizeSimText(name)===query))||null;
+      const lobbyEntries=stakeholderRoster.filter(item=>normalizeSimText(item.es).startsWith("lobby "));
+      const aliases={
+        "acs":["acs","lobby acs","acs lobby"],
+        "nestle":["nestle","lobby nestle","nestle lobby"],
+        "exxon":["exxon","exxon mobil","lobby exxon","lobby exxon mobil","exxon mobil lobby"]
+      };
+      for(const item of lobbyEntries){
+        const canonical=normalizeSimText(item.es).replace(/[^a-z0-9]+/g," ").trim();
+        const rosterNames=[item.es,item.en,item.fr,...(item.aliases||[])].map(name=>normalizeSimText(name).replace(/[^a-z0-9]+/g," ").trim());
+        const brand=canonical.replace(/^lobby\s+/,"").replace(/\s+lobby$/,"").trim();
+        const accepted=new Set([...rosterNames,brand,...(aliases[brand]||[])]);
+        if(accepted.has(query))return item;
+      }
+      return null;
     }
     function isLobbyDonorName(value){ return !!findLobbyDonor(value); }
 
